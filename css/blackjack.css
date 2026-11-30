@@ -747,3 +747,12 @@
   .bj-act { min-height: 34px; }
   .bj-actions-main .bj-act { min-height: 46px; }
 }
+
+/* מחשב עם מסך נמוך (1280×800, 1366×768): הדפס הכללים והמסילה העבה
+   גוזלים גובה שהקלפים צריכים, והפוטר דוחף את הכפתורים מתחת לקצה */
+@media (min-width: 700px) and (max-height: 860px) and (orientation: landscape) and (min-height: 561px) {
+  .bj-print { max-height: 78px; margin: -6px 0; }
+  .bj-print-ins, .bj-print-band, .bj-print-band-in { display: none; }
+  .bj-table { min-height: 0; padding-bottom: 24px; }
+  .bj-page .footer { display: none; }
+}
