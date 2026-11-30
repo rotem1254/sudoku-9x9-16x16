@@ -84,13 +84,13 @@
   margin-inline-start: auto;
   display: flex;
   align-items: center;
-  gap: 0;
-  font-size: calc(var(--sq) * .42);
   line-height: 1;
   color: var(--muted);
-  letter-spacing: -.12em;
-  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
 }
+/* כלים שנלקחו: קטנים וחופפים, כמו ערימה ליד השחקן */
+.ch-captured .cap { display: inline-flex; width: calc(var(--sq) * .42); height: calc(var(--sq) * .42); }
+.ch-captured .cap + .cap { margin-inline-start: calc(var(--sq) * -.16); }
+.ch-captured .cap .cp { width: 100%; height: 100%; stroke: none; }
 .ch-captured .adv {
   margin-inline-start: 8px;
   padding: 2px 6px;
@@ -226,28 +226,18 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: calc(var(--sq) * .82);
-  line-height: 1;
-  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
   pointer-events: none;
   z-index: 2;
   transition: opacity .12s;
 }
-/* לבן: מילוי לבן וקו מתאר כהה. שחור: מילוי כהה והילה בהירה דקה */
-.ch-pc.w {
-  color: #fffdf8;
-  -webkit-text-stroke: calc(var(--sq) * .03) #24211d;
-  paint-order: stroke fill;
-}
-.ch-pc.b {
-  color: #26262b;
-  -webkit-text-stroke: calc(var(--sq) * .016) #0d0d10;
-  paint-order: stroke fill;
-}
-/* צל מגע — הכלי עומד על הלוח. filter ולא text-shadow: הוא עוקב אחרי
-   צורת הכלי כולל קו המתאר */
-.ch-pc.w, .ch-pc.b {
-  filter: drop-shadow(0 calc(var(--sq) * .04) calc(var(--sq) * .025) rgba(0, 0, 0, .38));
+/* הכלי מצויר ב-SVG (js/chess/pieces.js) — זהה בכל מכשיר. צל מגע ב-filter,
+   כדי שיעקוב אחרי צורת הכלי ולא אחרי הריבוע */
+.ch-pc .cp {
+  width: 90%;
+  height: 90%;
+  stroke: none;
+  overflow: visible;
+  filter: drop-shadow(0 calc(var(--sq) * .035) calc(var(--sq) * .03) rgba(0, 0, 0, .32));
 }
 .ch-pc.is-lifted { opacity: .3; }
 .ch-pc.is-moving { transition: transform .18s var(--ease); z-index: 4; }
@@ -261,7 +251,7 @@
   pointer-events: none;
   transform: translate(-50%, -60%) scale(1.22);
 }
-.ch-drag .ch-pc { filter: drop-shadow(0 calc(var(--sq) * .14) calc(var(--sq) * .08) rgba(0, 0, 0, .4)); }
+.ch-drag .ch-pc .cp { filter: drop-shadow(0 calc(var(--sq) * .14) calc(var(--sq) * .08) rgba(0, 0, 0, .4)); }
 .ch-drag .ch-pc { position: absolute; }
 
 /* ------------------------------- מצב ------------------------------------ */

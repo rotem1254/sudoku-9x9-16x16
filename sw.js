@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = '98ec4f7d';
+const VERSION = '7a87ad63';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -77,6 +77,7 @@ const PRECACHE = [
   'js/bubbles/ui.js',
   'js/chess/ai.js',
   'js/chess/engine.js',
+  'js/chess/pieces.js',
   'js/chess/ui.js',
   'js/core.js',
   'js/game.js',

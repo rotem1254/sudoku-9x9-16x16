@@ -279,7 +279,17 @@
     const W = Math.max(240, el.table.clientWidth - 28);
     // כל מה שאינו קלפים תופס בערך 540px; שתי שורות קלפים חולקות את השאר
     const byHeight = (window.innerHeight - 540) / 2.8;
-    const base = Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight)));
+    // במחשב "540" קטן מדי: מסילות השולחן, הדפס הלבד והריווח גדולים יותר,
+    // והכפתורים נדחקו מתחת לקצה המסך. לכן מודדים בפועל כמה גובה תופס כל
+    // מה שאינו קלפים — מראש הדף ועד תחתית השולחן, פחות שתי שורות הקלפים —
+    // ומוסיפים את אזור הכפתורים. לוקחים את הקטן מבין שני החישובים, כך
+    // שבטלפון, שבו ההערכה כבר מכוילת, שום דבר לא משתנה
+    const cur = parseFloat(el.table.style.getPropertyValue('--card-w')) || 66;
+    const tableBottom = el.table.getBoundingClientRect().bottom + window.scrollY;
+    const rows = Math.max(el.dealerCards.offsetHeight, cur * 1.4) + Math.max(el.hands.offsetHeight, cur * 1.4);
+    const DOCK = 150;
+    const byMeasure = (window.innerHeight - (tableBottom - rows) - DOCK) / 2.8;
+    const base = Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure)));
     el.table.style.setProperty('--card-w', base + 'px');
 
     const fit = (container, count, avail, cw, maxStep) => {
