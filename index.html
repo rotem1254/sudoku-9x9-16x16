@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef0f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0c14" media="(prefers-color-scheme: dark)">
   <meta name="description" content="מרכז משחקים — סודוקו, סוליטר, רמי קוב, בלוק בלאסט, 2048, באבלס, מהג'ונג, טטריס, סנייק, שחמט, בלאקג'ק, פוקר ושש-בש. הכול בדפדפן, בלי התקנה ובלי חשבון.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,9 +13,9 @@
   <title>מרכז המשחקים</title>
   <link rel="icon" href="icon.svg?v=eb3fe95c" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=33891005">
-  <link rel="manifest" href="manifest.webmanifest?v=8c006993">
-  <link rel="stylesheet" href="css/theme.css?v=35714093">
-  <link rel="stylesheet" href="css/hub.css?v=6dd0fa80">
+  <link rel="manifest" href="manifest.webmanifest?v=50d6ac7f">
+  <link rel="stylesheet" href="css/theme.css?v=69d4b6e4">
+  <link rel="stylesheet" href="css/hub.css?v=267dfc31">
 </head>
 <body>
 
@@ -37,12 +37,18 @@
     </div>
   </header>
 
-  <p class="hub-intro">בחר משחק. הכול רץ בדפדפן — בלי התקנה, בלי חשבון, וההתקדמות נשמרת אצלך במכשיר.</p>
+  <section class="hub-hero">
+    <p class="hub-kicker">13 משחקים · עובד גם בלי אינטרנט</p>
+    <h2 class="hub-title">מה <em>משחקים</em> היום?</h2>
+    <p class="hub-intro">הכול רץ בדפדפן — בלי התקנה, בלי חשבון, וההתקדמות נשמרת אצלך במכשיר.</p>
+  </section>
+
+  <h2 class="hub-section"><span>כל המשחקים</span></h2>
 
   <nav class="hub-grid" id="main" tabindex="-1">
 
     <!-- ==================== סודוקו ==================== -->
-    <a class="game-card" href="sudoku.html">
+    <a class="game-card" style="--i:0" href="sudoku.html">
       <div class="game-art game-art-sudoku" aria-hidden="true">
         <span class="mini-grid">
           <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
@@ -62,7 +68,7 @@
     </a>
 
     <!-- ==================== סוליטר ==================== -->
-    <a class="game-card" href="solitaire.html">
+    <a class="game-card" style="--i:1" href="solitaire.html">
       <div class="game-art game-art-solitaire" aria-hidden="true">
         <span class="mini-cards">
           <i class="mc mc-1">♠</i>
@@ -82,7 +88,7 @@
     </a>
 
     <!-- ==================== בלוק בלאסט ==================== -->
-    <a class="game-card" href="blockblast.html">
+    <a class="game-card" style="--i:2" href="blockblast.html">
       <div class="game-art game-art-blockblast" aria-hidden="true">
         <span class="mini-blocks">
           <i class="mb mb-1"></i><i class="mb mb-2"></i><i class="mb mb-3"></i>
@@ -102,7 +108,7 @@
     </a>
 
     <!-- ==================== רמי קוב ==================== -->
-    <a class="game-card" href="rummikub.html">
+    <a class="game-card" style="--i:3" href="rummikub.html">
       <div class="game-art game-art-rummikub" aria-hidden="true">
         <span class="mini-tiles">
           <i class="mt mt-1">7</i>
@@ -122,7 +128,7 @@
     </a>
 
     <!-- ==================== 2048 ==================== -->
-    <a class="game-card" href="2048.html">
+    <a class="game-card" style="--i:4" href="2048.html">
       <div class="game-art game-art-2048" aria-hidden="true">
         <span class="mini-2048">
           <i class="m2 m2-a">2</i>
@@ -142,7 +148,7 @@
     </a>
 
     <!-- ==================== באבלס ==================== -->
-    <a class="game-card" href="bubbles.html">
+    <a class="game-card" style="--i:5" href="bubbles.html">
       <div class="game-art game-art-bubbles" aria-hidden="true">
         <span class="mini-bubbles">
           <i class="mbb mbb-1"></i><i class="mbb mbb-2"></i><i class="mbb mbb-3"></i>
@@ -161,7 +167,7 @@
     </a>
 
     <!-- ==================== מהג'ונג ==================== -->
-    <a class="game-card" href="mahjong.html">
+    <a class="game-card" style="--i:6" href="mahjong.html">
       <div class="game-art game-art-mahjong" aria-hidden="true">
         <span class="mini-mahjong">
           <i class="mm mm-1">中</i>
@@ -181,7 +187,7 @@
     </a>
 
     <!-- ==================== טטריס ==================== -->
-    <a class="game-card" href="tetris.html">
+    <a class="game-card" style="--i:7" href="tetris.html">
       <div class="game-art game-art-tetris" aria-hidden="true">
         <span class="mini-tetris">
           <i class="mt4 mt4-t1"></i><i class="mt4 mt4-t2"></i><i class="mt4 mt4-t3"></i><i class="mt4 mt4-t4"></i>
@@ -201,7 +207,7 @@
     </a>
 
     <!-- ==================== סנייק ==================== -->
-    <a class="game-card" href="snake.html">
+    <a class="game-card" style="--i:8" href="snake.html">
       <div class="game-art game-art-snake" aria-hidden="true">
         <span class="mini-snake">
           <i class="ms-body"></i>
@@ -221,7 +227,7 @@
     </a>
 
     <!-- ==================== שחמט ==================== -->
-    <a class="game-card" href="chess.html">
+    <a class="game-card" style="--i:9" href="chess.html">
       <div class="game-art game-art-chess" aria-hidden="true">
         <span class="mini-chess">
           <i class="mc4 mc4-k">&#x265A;&#xFE0E;</i>
@@ -240,7 +246,7 @@
     </a>
 
     <!-- ==================== שש-בש ==================== -->
-    <a class="game-card" href="backgammon.html">
+    <a class="game-card" style="--i:10" href="backgammon.html">
       <div class="game-art game-art-backgammon" aria-hidden="true">
         <span class="mini-bg">
           <i class="mbg-pt mbg-pt-1"></i><i class="mbg-pt mbg-pt-2"></i><i class="mbg-pt mbg-pt-3"></i>
@@ -260,7 +266,7 @@
     </a>
 
     <!-- ==================== בלאקג'ק ==================== -->
-    <a class="game-card" href="blackjack.html">
+    <a class="game-card" style="--i:11" href="blackjack.html">
       <div class="game-art game-art-blackjack" aria-hidden="true">
         <span class="mini-bj">
           <i class="mbj mbj-1">A<b>&#x2660;&#xFE0E;</b></i>
@@ -279,7 +285,7 @@
     </a>
 
     <!-- ==================== פוקר ==================== -->
-    <a class="game-card" href="poker.html">
+    <a class="game-card" style="--i:12" href="poker.html">
       <div class="game-art game-art-poker" aria-hidden="true">
         <span class="mini-poker">
           <i class="mpk mpk-1">A<b>&#x2663;&#xFE0E;</b></i>
