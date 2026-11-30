@@ -312,7 +312,7 @@
     const byMeasure = (window.innerHeight - (contentBottom - rows - docksH) - DOCK) / 2.8;
     // לרוחב: מסילה, שתי כותרות אזור, ריווח ופס הדפס צר — כ-135px; השאר
     // לשתי שורות הקלפים. כל עוד משהו גולש, מקטינים שוב (ראה סוף הפונקציה)
-    const byLand = (el.table.clientHeight - 142) / 2.8;
+    const byLand = (el.table.clientHeight - 150) / 2.8;
     const base = land
       ? Math.round(Math.max(40, Math.min(94, W / 4.7, byLand) - shrink))
       : Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure) - shrink));

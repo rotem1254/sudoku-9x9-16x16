@@ -677,7 +677,6 @@
  * ישירות לרשת של .app, כל אחד בטור שלו.
  */
 @media (orientation: landscape) and (max-height: 560px) {
-  .pk-page .app,
   .app:has(> .pk-stage) {
     display: grid;
     grid-template-columns: clamp(256px, 34vw, 330px) minmax(0, 1fr);
@@ -730,6 +729,12 @@
   .pk-sheet-actions .btn { min-height: 42px; }
 
   .pk-myplate { max-width: 200px; }
+  .pk-status { display: block; }
+
+  /* מושבי היריבים קטנים מעט — השולחן נמוך מבמחשב (תואם ל-av ב-JS) */
+  .pk-table.is-land { --av: 44px; --seat-w: 28px; --rail-w: 11px; }
+  .pk-table.is-land .pk-name { font-size: .62rem; }
+  .pk-table.is-land .pk-stack { font-size: .74rem; }
 }
 @media (orientation: landscape) and (max-height: 400px) {
   .pk-btn { min-height: 44px; }
