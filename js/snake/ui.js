@@ -29,11 +29,15 @@
 
   const SWIPE = 22;
 
-  /* הצבעים הקלאסיים */
-  const GRASS_A = '#aad751';
-  const GRASS_B = '#a2d149';
+  /* הצבעים — דשא משובץ בשני גוונים (ובלילה, במצב כהה, גרסה עמוקה יותר),
+     נחש כחול עם בטן בהירה ותפוח אדום מבריק */
+  const PALETTES = {
+    light: { a: '#aad751', b: '#a2d149', edge: 'rgba(40, 80, 10, .14)' },
+    dark: { a: '#5f9a34', b: '#58912f', edge: 'rgba(5, 20, 0, .25)' },
+  };
   const SNAKE = '#4a75f0';
-  const SNAKE_DARK = '#3659c9';
+  const SNAKE_DARK = '#2f4fc0';
+  const SNAKE_LIGHT = '#8fb0ff';
   const APPLE = '#e7471d';
 
   /* --------------------------------------------------------------------- */
@@ -166,6 +170,7 @@
     const dark = pref === 'dark' ||
       (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (state.game && el.canvas.width) draw(performance.now());
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (state.prefs.theme === 'auto') applyTheme();
@@ -195,6 +200,7 @@
     el.canvas.style.height = h + 'px';
     el.canvas.width = Math.round(w * dims.dpr);
     el.canvas.height = Math.round(h * dims.dpr);
+    buildGrass();
     draw(performance.now());
   }
 
@@ -211,13 +217,9 @@
     const C = dims.cell * dims.dpr;
     const cw = el.canvas.width, ch = el.canvas.height;
 
-    /* דשא משובץ */
-    ctx.fillStyle = GRASS_A;
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.fillStyle = GRASS_B;
-    for (let y = 0; y < g.rows; y++) {
-      for (let x = (y % 2); x < g.cols; x += 2) ctx.fillRect(x * C, y * C, C, C);
-    }
+    /* דשא — מצויר מראש פעם אחת לכל גודל, כאן רק מועתק */
+    if (!grass || grass.width !== cw || grass.height !== ch || grass.theme !== themeName()) buildGrass();
+    ctx.drawImage(grass, 0, 0);
 
     const tick = SPEEDS[state.speed];
     const p = g.over || state.paused ? 1 : Math.min(1, state.acc / tick);
@@ -233,10 +235,76 @@
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - t)).toFixed(3) + ')';
         ctx.lineWidth = C * 0.1;
         ctx.beginPath();
-        ctx.arc((state.burst.x + 0.5) * C, (state.burst.y + 0.5) * C, C * (0.35 + t * 0.6), 0, Math.PI * 2);
+        const bx = (state.burst.x + 0.5) * C, by = (state.burst.y + 0.5) * C;
+        ctx.arc(bx, by, C * (0.35 + t * 0.6), 0, Math.PI * 2);
         ctx.stroke();
+        /* ניצוצות — אדום ועלה ירוק מתפזרים מנקודת האכילה */
+        const e = 1 - Math.pow(1 - t, 3);
+        ctx.globalAlpha = 1 - t;
+        for (let k = 0; k < 7; k++) {
+          const ang = (k / 7) * Math.PI * 2 + 0.4;
+          ctx.fillStyle = k % 3 === 0 ? '#7bd04a' : k % 3 === 1 ? '#ff7a4d' : '#fff3a0';
+          ctx.beginPath();
+          ctx.arc(bx + Math.cos(ang) * C * 0.9 * e, by + Math.sin(ang) * C * 0.9 * e, C * 0.08 * (1 - t * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
       }
     }
+  }
+
+  const themeName = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+  let grass = null;
+  function buildGrass() {
+    const g = state.game;
+    if (!g) return;
+    const cw = el.canvas.width, ch = el.canvas.height;
+    const C = dims.cell * dims.dpr;
+    const pal = PALETTES[themeName()];
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    c.theme = themeName();
+    const x2 = c.getContext('2d');
+    x2.fillStyle = pal.a;
+    x2.fillRect(0, 0, cw, ch);
+    x2.fillStyle = pal.b;
+    for (let y = 0; y < g.rows; y++) {
+      for (let x = (y % 2); x < g.cols; x += 2) x2.fillRect(x * C, y * C, C, C);
+    }
+    /* אור רך מלמעלה וצל פנימי בשוליים — הלוח נראה כמו מגרש שקוע במסגרת */
+    const top = x2.createLinearGradient(0, 0, 0, ch);
+    top.addColorStop(0, 'rgba(255,255,255,.14)');
+    top.addColorStop(0.5, 'rgba(255,255,255,0)');
+    top.addColorStop(1, 'rgba(0,0,0,.08)');
+    x2.fillStyle = top;
+    x2.fillRect(0, 0, cw, ch);
+    const e = C * 0.4;
+    [[0, 0, cw, e, 0, 0, 0, e], [0, ch - e, cw, e, 0, ch, 0, ch - e],
+      [0, 0, e, ch, 0, 0, e, 0], [cw - e, 0, e, ch, cw, 0, cw - e, 0]].forEach((r) => {
+      const gr = x2.createLinearGradient(r[4], r[5], r[6], r[7]);
+      gr.addColorStop(0, pal.edge);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      x2.fillStyle = gr;
+      x2.fillRect(r[0], r[1], r[2], r[3]);
+    });
+    /* גבעולים זעירים — פרט קטן שהופך משבצות לדשא */
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    x2.strokeStyle = 'rgba(60, 110, 20, .12)';
+    x2.lineWidth = Math.max(1, C * 0.05);
+    x2.lineCap = 'round';
+    for (let k = 0; k < g.cols * g.rows * 0.35; k++) {
+      const x = rnd() * cw, y = rnd() * ch, l = C * (0.1 + rnd() * 0.1);
+      x2.beginPath();
+      x2.moveTo(x, y);
+      x2.lineTo(x + l * 0.3, y - l);
+      x2.moveTo(x + l * 0.35, y);
+      x2.lineTo(x + l * 0.6, y - l * 0.8);
+      x2.stroke();
+    }
+    grass = c;
   }
 
   function drawApple(now, C) {
@@ -244,28 +312,47 @@
     if (!a) return;
     const t = reducedMotion ? 1 : Math.min(1, (now - state.appleT0) / 220);
     const s = t < 1 ? 1 - Math.pow(1 - t, 3) * 1 : 1;
-    const cx = (a.x + 0.5) * C, cy = (a.y + 0.55) * C, r = C * 0.38 * s;
+    /* נשימה עדינה — התפוח "קורא" לנחש */
+    const bob = reducedMotion ? 0 : Math.sin(now / 260) * 0.035;
+    const cx = (a.x + 0.5) * C, cy = (a.y + 0.56) * C, r = C * 0.38 * s * (1 + bob);
     if (r <= 0) return;
-    // גוף
-    ctx.fillStyle = APPLE;
+    // צל על הדשא
+    ctx.fillStyle = 'rgba(0, 40, 0, .22)';
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.ellipse(cx + C * 0.04, cy + r * 0.85, r * 0.85, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // גוף — שתי "לחיים" שמתמזגות לצורת תפוח, בהדרגה כדורית
+    const gr = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r * 1.15);
+    gr.addColorStop(0, '#ff8a5c');
+    gr.addColorStop(0.45, APPLE);
+    gr.addColorStop(1, '#a8240c');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.3, cy, r * 0.78, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.3, cy, r * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.12, r * 0.86, r * 0.84, 0, 0, Math.PI * 2);
     ctx.fill();
     // ברק
-    ctx.fillStyle = 'rgba(255,255,255,.45)';
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
     ctx.beginPath();
-    ctx.ellipse(cx - r * 0.35, cy - r * 0.35, r * 0.28, r * 0.18, -0.7, 0, Math.PI * 2);
+    ctx.ellipse(cx - r * 0.42, cy - r * 0.32, r * 0.22, r * 0.13, -0.8, 0, Math.PI * 2);
     ctx.fill();
     // עוקץ ועלה
     ctx.strokeStyle = '#6b3b12';
-    ctx.lineWidth = Math.max(1, C * 0.06);
+    ctx.lineWidth = Math.max(1, C * 0.07);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx, cy - r * 0.85);
-    ctx.lineTo(cx + r * 0.1, cy - r * 1.25);
+    ctx.moveTo(cx, cy - r * 0.62);
+    ctx.quadraticCurveTo(cx + r * 0.02, cy - r * 1.0, cx + r * 0.16, cy - r * 1.18);
     ctx.stroke();
-    ctx.fillStyle = '#4c9a2a';
+    const lf = ctx.createLinearGradient(cx, cy - r * 1.3, cx + r * 0.8, cy - r * 0.9);
+    lf.addColorStop(0, '#7bd04a');
+    lf.addColorStop(1, '#3f8a22');
+    ctx.fillStyle = lf;
     ctx.beginPath();
-    ctx.ellipse(cx + r * 0.42, cy - r * 1.1, r * 0.34, r * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(cx + r * 0.46, cy - r * 1.02, r * 0.36, r * 0.17, -0.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -306,8 +393,35 @@
       if (pts.length === 1) ctx.lineTo((pts[0].x + 0.5) * C + 0.01, (pts[0].y + 0.5) * C);
       ctx.stroke();
     };
-    strokePath(C * 0.74, SNAKE_DARK);
-    strokePath(C * 0.62, SNAKE);
+    /* צל על הדשא — אותו מסלול, מוסט מעט למטה */
+    ctx.save();
+    ctx.translate(C * 0.05, C * 0.1);
+    strokePath(C * 0.72, 'rgba(0, 40, 0, .22)');
+    ctx.restore();
+    /* קו מתאר, גוף, ופס אור לאורך הגב — נחש "צינורי" ולא שטוח */
+    strokePath(C * 0.76, SNAKE_DARK);
+    strokePath(C * 0.64, SNAKE);
+    ctx.save();
+    ctx.translate(-C * 0.06, -C * 0.08);
+    ctx.globalAlpha = alpha * 0.45;
+    strokePath(C * 0.2, SNAKE_LIGHT);
+    ctx.restore();
+
+    /* ראש מעט רחב יותר מהגוף */
+    {
+      const hx0 = (head.x + 0.5) * C, hy0 = (head.y + 0.5) * C;
+      ctx.fillStyle = SNAKE_DARK;
+      ctx.beginPath();
+      ctx.arc(hx0, hy0, C * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+      const hg = ctx.createRadialGradient(hx0 - C * 0.12, hy0 - C * 0.14, C * 0.05, hx0, hy0, C * 0.42);
+      hg.addColorStop(0, '#7d9dff');
+      hg.addColorStop(1, SNAKE);
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(hx0, hy0, C * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     /* עיניים — מסתכלות לכיוון התנועה */
     const d = Snake.DIRS[g.dir];
@@ -318,11 +432,16 @@
       const ey = hy + d.y * C * 0.1 + py * side * C * 0.18;
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(ex, ey, C * 0.14, 0, Math.PI * 2);
+      ctx.arc(ex, ey, C * 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#1b1f2a';
       ctx.beginPath();
-      ctx.arc(ex + d.x * C * 0.05, ey + d.y * C * 0.05, C * 0.07, 0, Math.PI * 2);
+      ctx.arc(ex + d.x * C * 0.05, ey + d.y * C * 0.05, C * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      // נצנוץ בעין
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(ex + d.x * C * 0.02 - C * 0.03, ey + d.y * C * 0.02 - C * 0.035, C * 0.03, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.restore();

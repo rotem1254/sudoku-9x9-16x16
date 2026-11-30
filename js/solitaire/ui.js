@@ -248,6 +248,7 @@
       pip.className = 'card-pip';
       pip.textContent = Cards.cardSymbol(card);
 
+      d.dataset.rank = Cards.cardLabel(card); // מסגרת לקלפי תמונה — ב-CSS
       d.appendChild(corner);
       d.appendChild(pip);
       d.setAttribute('aria-label', Cards.cardLabel(card) + ' ' + Cards.cardSymbol(card));

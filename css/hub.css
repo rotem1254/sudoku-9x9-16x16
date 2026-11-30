@@ -4,99 +4,217 @@
  * טוען אחרי theme.css. דף קצר וסטטי, ולכן כאן יש רק את כרטיסי המשחקים.
  * =========================================================================== */
 
+/* --------------------------------- כותרת -------------------------------- */
+
+.hub-hero { padding: 10px 2px 2px; }
+.hub-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 5px 11px 5px 10px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-2);
+  font-size: .72rem;
+  font-weight: 700;
+}
+.hub-kicker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent);
+}
+.hub-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.9rem, 8vw, 2.6rem);
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -.03em;
+}
+.hub-title em {
+  font-style: normal;
+  background: linear-gradient(120deg, #4d7cff, #8a4dff 50%, #ff5c9a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 .hub-intro {
   margin: 0;
+  max-width: 38ch;
   color: var(--text-2);
-  font-size: .88rem;
+  font-size: .9rem;
   line-height: 1.5;
 }
 
+.hub-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 10px 2px -2px;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: var(--muted);
+}
+
+/* --------------------------------- רשת ---------------------------------- */
+/*
+ * אריחים בסגנון חנות משחקים: לוח איור גדול וצבעוני למעלה, שם ומצב
+ * מתחת. שתי עמודות כבר בטלפון — 13 משחקים ברשימה אחת היו גלילה ארוכה
+ * מדי, ובאריח העין מוצאת את המשחק לפי הצבע והאיור עוד לפני הקריאה.
+ */
 .hub-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 /* -------------------------------- כרטיס --------------------------------- */
 
 .game-card {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
+  border-radius: 22px;
+  box-shadow: var(--highlight), var(--shadow-md);
   color: inherit;
   text-decoration: none;
-  transition: transform .14s var(--ease), box-shadow .18s, border-color .18s;
+  transition: transform .3s var(--spring), box-shadow .25s var(--ease), border-color .2s;
+  /* כניסה מדורגת של האריחים */
+  animation: tileIn .5s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms + 60ms);
 }
-.game-card:active { transform: scale(.985); }
+@keyframes tileIn { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.game-card:active { transform: scale(.965); transition-duration: .1s; }
 @media (hover: hover) {
   .game-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--highlight), 0 22px 40px -18px rgba(22, 26, 48, .35);
     border-color: var(--line-strong);
-    transform: translateY(-1px);
   }
+  .game-card:hover .game-art > span { transform: scale(var(--art-scale)) rotate(-3deg) translateY(-2px); }
+  .game-card:hover .game-art::before { transform: translateX(-30%) rotate(18deg); opacity: .9; }
 }
 
-.game-body { min-width: 0; }
+.game-body { min-width: 0; padding: 10px 6px 0; }
 
 .game-title {
-  margin: 0 0 3px;
-  font-size: 1.12rem;
+  margin: 0 0 2px;
+  font-size: 1.02rem;
   font-weight: 800;
-  letter-spacing: -.01em;
+  letter-spacing: -.015em;
 }
 
 .game-desc {
-  margin: 0 0 9px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0 0 8px;
   color: var(--text-2);
-  font-size: .78rem;
-  line-height: 1.45;
+  font-size: .72rem;
+  line-height: 1.42;
 }
 
 .game-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 
 .tag {
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: .66rem;
+  font-size: .64rem;
   font-weight: 700;
   white-space: nowrap;
 }
+/* בטלפון רק תגית המצב נשארת — השאר הם פרטים שהאיור כבר מספר */
+.game-tags .tag:not([id]) { display: none; }
+
 /* תגית שמסמנת משחק שנשמר באמצע */
 .tag.is-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: var(--accent-soft);
   border-color: transparent;
   color: var(--accent);
 }
-
-/* חץ ההמשך — ב-RTL הוא פונה שמאלה */
-.game-go {
-  width: 22px;
-  height: 22px;
-  color: var(--muted);
-  transition: transform .16s var(--ease), color .16s;
+.tag.is-live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: livePulse 1.8s ease-in-out infinite;
 }
-@media (hover: hover) {
-  .game-card:hover .game-go { color: var(--accent); transform: translateX(-3px); }
+@keyframes livePulse { 50% { opacity: .35; transform: scale(.7); } }
+
+/* חץ ההמשך — באריחים הוא מיותר */
+.game-go { display: none; }
+
+/* ------------------------------ לוח האיור ------------------------------- */
+
+.game-art {
+  --art-scale: 1.55;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .28),
+    inset 0 -18px 30px -18px rgba(0, 0, 0, .35);
+}
+.game-art > span {
+  transform: scale(var(--art-scale));
+  transition: transform .45s var(--spring);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .22));
+}
+/* פס אור אלכסוני — "ברק" של קופסת משחק */
+.game-art::before {
+  content: "";
+  position: absolute;
+  inset: -40% 30% -40% -60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent);
+  transform: translateX(-90%) rotate(18deg);
+  opacity: .6;
+  transition: transform .7s var(--ease), opacity .3s;
+  pointer-events: none;
+  z-index: 2;
+}
+/* "ממשיכים" — סרט על האיור כשיש משחק שמור */
+.game-card:has(.tag.is-live) .game-art::after {
+  content: "ממשיכים";
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 12, 24, .55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .02em;
 }
 
 /* ------------------------------- איורים --------------------------------- */
 
-.game-art {
-  width: 72px;
-  height: 72px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-}
 
 /* --- סודוקו: רשת 3×3 מוקטנת --- */
 .game-art-sudoku { background: #2f6bff; }
@@ -173,19 +291,28 @@
 
 /* --------------------------- מסכים גדולים ------------------------------- */
 
-@media (min-width: 620px) {
-  .hub-grid { grid-template-columns: 1fr 1fr; }
-  .game-card {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
-    text-align: center;
-    justify-items: center;
-    gap: 12px;
-    padding: 22px 16px;
-  }
-  .game-art { width: 92px; height: 92px; }
-  .game-go { display: none; }
-  .game-tags { justify-content: center; }
+/* האריח הראשון מוצג כ"משחק מוצג": רוחב כפול בטלפון, ו-2×2 במחשב.
+   כך גם 13 המשחקים ממלאים את הרשת בלי אריח בודד בשורה האחרונה */
+.game-card.is-featured { grid-column: span 2; }
+.game-card.is-featured .game-art { aspect-ratio: 2 / 1; --art-scale: 2; }
+.game-card.is-featured .game-title { font-size: 1.2rem; }
+.game-card.is-featured .game-tags .tag:not([id]) { display: inline-block; }
+
+@media (min-width: 700px) {
+  .app:has(.hub-grid) { max-width: 1040px; padding-inline: 24px; }
+  .hub-hero { padding-top: 26px; }
+  .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .game-art { --art-scale: 1.75; }
+  .game-tags .tag:not([id]) { display: inline-block; }
+  .game-desc { font-size: .76rem; }
+  .game-card.is-featured { grid-row: span 2; }
+  .game-card.is-featured .game-art { flex: 1; aspect-ratio: auto; min-height: 220px; --art-scale: 2.8; }
+  .game-card.is-featured .game-title { font-size: 1.5rem; }
+  .game-card.is-featured .game-desc { font-size: .86rem; -webkit-line-clamp: 3; }
+}
+@media (max-width: 350px) {
+  .game-art { --art-scale: 1.3; }
+  .game-desc { display: none; }
 }
 
 /* --- בלוק בלאסט: כמה בלוקים בפריסה לא סימטרית --- */
@@ -456,4 +583,92 @@
     linear-gradient(145deg, #fff, #e2dccf);
   box-shadow: 0 2px 3px rgba(0, 0, 0, .4);
   transform: rotate(-12deg);
+}
+
+/* ===================== לוחות איור עשירים (גוברים על הבסיס) ===================== */
+/*
+ * כל משחק מקבל "קופסה" משלו: הדרגה רב-שכבתית במקום צבע שטוח, ומרקם דק
+ * שמרמז על החומר של המשחק — רשת, לבד, עץ, ניאון.
+ */
+.game-art-sudoku {
+  background:
+    linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 14px 14px,
+    radial-gradient(120% 100% at 80% 0%, #6c9bff, transparent 60%),
+    linear-gradient(150deg, #3d6dff, #2a3fd6 70%, #2330a8);
+}
+.game-art-solitaire {
+  background:
+    radial-gradient(110% 90% at 50% 35%, #1ea474, #127a54 55%, #0b4f37);
+}
+.game-art-rummikub {
+  background:
+    radial-gradient(120% 100% at 75% 0%, #f29a52, transparent 60%),
+    linear-gradient(150deg, #e0702f, #b94b1c 65%, #8e3511);
+}
+.game-art-blockblast {
+  background:
+    radial-gradient(120% 100% at 80% 0%, #9f7bff, transparent 60%),
+    linear-gradient(150deg, #7a52f0, #5a33c9 65%, #3f1f9c);
+}
+.game-art-2048 {
+  background:
+    radial-gradient(120% 100% at 80% 0%, #ffe27a, transparent 60%),
+    linear-gradient(150deg, #f7c935, #e9a514 65%, #d0870b);
+}
+.game-art-bubbles {
+  background:
+    radial-gradient(circle at 20% 80%, rgba(255,255,255,.35) 0 6px, transparent 7px),
+    radial-gradient(circle at 85% 25%, rgba(255,255,255,.3) 0 4px, transparent 5px),
+    radial-gradient(circle at 75% 85%, rgba(255,255,255,.25) 0 3px, transparent 4px),
+    radial-gradient(120% 100% at 70% 0%, #9ad7ff, transparent 60%),
+    linear-gradient(160deg, #6aa8ff, #7a6cff 60%, #a14dff);
+}
+.game-art-mahjong {
+  background:
+    radial-gradient(110% 90% at 50% 30%, #27885f, #17603f 60%, #0c3f29);
+}
+.game-art-tetris {
+  background:
+    linear-gradient(rgba(120,140,255,.08) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(90deg, rgba(120,140,255,.08) 1px, transparent 1px) 0 0 / 12px 12px,
+    radial-gradient(90% 80% at 50% 100%, rgba(168, 85, 247, .45), transparent 70%),
+    linear-gradient(180deg, #121633, #070912);
+}
+.game-art-tetris .mt4 { box-shadow: inset 1px 1px 0 rgba(255,255,255,.5), inset -1px -1px 0 rgba(0,0,0,.3), 0 0 6px currentColor; }
+.game-art-tetris .mt4-t1, .game-art-tetris .mt4-t2, .game-art-tetris .mt4-t3, .game-art-tetris .mt4-t4 { color: #a855f7; }
+.game-art-tetris .mt4-l1, .game-art-tetris .mt4-l2, .game-art-tetris .mt4-l3, .game-art-tetris .mt4-l4 { color: #f97316; }
+.game-art-tetris .mt4-i1, .game-art-tetris .mt4-i2, .game-art-tetris .mt4-i3, .game-art-tetris .mt4-i4 { color: #22d3ee; }
+.game-art-snake {
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.18), transparent 60%),
+    repeating-conic-gradient(#aad751 0 25%, #a2d149 0 50%) 0 0 / 24px 24px;
+}
+.game-art-chess {
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.2), transparent 60%),
+    repeating-conic-gradient(#b58863 0 25%, #f0d9b5 0 50%) 0 0 / 34px 34px;
+}
+.game-art-blackjack {
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(255,255,255,.12), transparent 70%),
+    radial-gradient(120% 120% at 50% 40%, #2b8268, #1e6a54 55%, #0f3d33);
+}
+.game-art-poker {
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(255,255,255,.1), transparent 70%),
+    radial-gradient(120% 120% at 50% 40%, #a7404f, #7a2a38 55%, #43131d);
+}
+.game-art-backgammon {
+  --art-scale: 1.4;
+  background:
+    repeating-linear-gradient(90deg, rgba(90, 52, 20, .1) 0 1px, transparent 1px 6px),
+    radial-gradient(130% 120% at 50% 30%, #dcb57d, #b98c55 60%, #8f6536);
+  box-shadow: inset 0 0 0 4px #4a2a17, inset 0 1px 0 rgba(255,255,255,.28);
+}
+
+/* מצב כהה: האריחים מעט מעומעמים כדי לא "לבעור" על הרקע הכהה */
+:root[data-theme="dark"] .game-art { filter: saturate(.95) brightness(.93); }
+:root[data-theme="dark"] .game-card:hover {
+  box-shadow: var(--highlight), 0 22px 44px -16px rgba(0, 0, 0, .8), 0 0 0 1px rgba(125, 138, 255, .2);
 }

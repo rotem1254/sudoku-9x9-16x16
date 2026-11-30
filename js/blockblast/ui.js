@@ -206,7 +206,7 @@
         const node = cellAt(r, c);
         const on = C.getCell(g.board, r, c) === 1;
         node.classList.toggle('is-on', on);
-        node.classList.remove('is-ghost', 'is-bad');
+        node.classList.remove('is-ghost', 'is-bad', 'is-preclear');
         const color = state.cellColor[r * C.SIZE + c];
         if (on && color) node.style.setProperty('--fill', color);
         else if (!on) node.style.removeProperty('--fill');
@@ -401,22 +401,35 @@
     const legal = spot ? C.fits(state.game.board, spot.mask) : false;
 
     drag.target = legal ? { row, col } : null;
-    paintGhost(at.inRange ? { row, col } : null, legal);
+    paintGhost(at.inRange ? { row, col } : null, legal, spot);
   }
 
   /** מסמן על הלוח לאן החלק ייפול. */
-  function paintGhost(at, legal) {
-    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad');
+  function paintGhost(at, legal, spot) {
+    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad', 'is-preclear');
     if (!at || !state.prefs.ghost) return;
+    markPlacement(drag.piece, at.row, at.col, legal, spot);
+  }
 
-    for (const [dr, dc] of drag.piece.cells) {
-      const r = at.row + dr;
-      const c = at.col + dc;
+  /*
+   * הסימון עצמו — משותף לגרירה ולמקלדת. הצל נצבע בצבע החלק שנגרר, ואם
+   * ההנחה תשלים שורה או עמודה — כל השורה נדלקת בצבע הזה עוד לפני שעוזבים.
+   * כך רואים מראש מה יתפוצץ, וזה ההבדל בין לנחש לבין לתכנן.
+   */
+  function markPlacement(piece, row, col, legal, spot) {
+    el.board.style.setProperty('--ghost-fill', pieceColor(piece));
+    for (const [dr, dc] of piece.cells) {
+      const r = row + dr;
+      const c = col + dc;
       if (r < 0 || c < 0 || r >= C.SIZE || c >= C.SIZE) continue;
       const node = cellAt(r, c);
       if (legal) node.classList.add('is-ghost');
       else if (!node.classList.contains('is-on')) node.classList.add('is-bad');
     }
+    if (!legal || !spot) return;
+    const res = C.place(state.game.board, spot.mask);
+    for (const r of res.rows) for (let c = 0; c < C.SIZE; c++) cellAt(r, c).classList.add('is-preclear');
+    for (const c of res.cols) for (let r = 0; r < C.SIZE; r++) cellAt(r, c).classList.add('is-preclear');
   }
 
   function endDrag(e) {
@@ -430,7 +443,7 @@
 
     if (d.ghost) d.ghost.remove();
     d.slot.classList.remove('is-dragging');
-    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad');
+    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad', 'is-preclear');
 
     if (!d.moved) {
       // הקשה בלי גרירה — מזכירים איך משחקים במקום לא לעשות כלום
@@ -470,7 +483,7 @@
   }
 
   const clearMarks = () => {
-    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad');
+    for (const node of el.board.children) node.classList.remove('is-ghost', 'is-bad', 'is-preclear');
   };
 
   function kbPiece() {
@@ -492,12 +505,7 @@
     const spot = piece.placements.find((p) => p.row === kb.row && p.col === kb.col);
     const legal = spot ? C.fits(state.game.board, spot.mask) : false;
 
-    for (const [dr, dc] of piece.cells) {
-      const node = cellAt(kb.row + dr, kb.col + dc);
-      if (!node) continue;
-      if (legal) node.classList.add('is-ghost');
-      else if (!node.classList.contains('is-on')) node.classList.add('is-bad');
-    }
+    markPlacement(piece, kb.row, kb.col, legal, spot);
     el.board.setAttribute('aria-activedescendant', 'c' + kb.row + '-' + kb.col);
   }
 

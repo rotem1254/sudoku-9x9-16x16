@@ -8,14 +8,23 @@
  * הנושא — צבעי החלקים בולטים רק על רקע כהה, כמו בכל טטריס.
  * =========================================================================== */
 
+/*
+ * "ניאון בחלל": באר כחולה-שחורה עמוקה עם הילה סגולה בתחתית, מסגרת
+ * מוארת, והחלקים עצמם זוהרים. לוחות הצד הם כרטיסי זכוכית כהים.
+ */
 :root {
-  --tt-well: #0d1017;
-  --tt-well-edge: #2a3142;
+  --tt-well:
+    radial-gradient(120% 50% at 50% 105%, rgba(124, 77, 255, .32), transparent 70%),
+    radial-gradient(100% 40% at 50% -5%, rgba(34, 211, 238, .1), transparent 70%),
+    linear-gradient(180deg, #0f1430, #080a18);
+  --tt-mini-bg: linear-gradient(180deg, #141a3a, #0b0e22);
+  --tt-well-edge: rgba(140, 150, 255, .35);
+  --tt-well-glow: rgba(110, 90, 255, .35);
 }
 
 :root[data-theme="dark"] {
-  --tt-well: #07090e;
-  --tt-well-edge: #232a39;
+  --tt-well-edge: rgba(140, 150, 255, .28);
+  --tt-well-glow: rgba(110, 90, 255, .3);
 }
 
 /* -------------------------------- פריסה --------------------------------- */
@@ -45,24 +54,32 @@
 
 .tt-label {
   font-size: .66rem;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--muted);
-  letter-spacing: .02em;
+  letter-spacing: .06em;
 }
 
 .tt-mini {
   display: block;
-  border-radius: 10px;
-  background: var(--tt-well);
-  box-shadow: inset 0 0 0 1px var(--tt-well-edge);
+  border-radius: 14px;
+  background: var(--tt-mini-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--tt-well-edge),
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 8px 18px -8px rgba(20, 20, 80, .5);
 }
 
 .tt-well {
   position: relative;
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--tt-well);
-  box-shadow: 0 0 0 2px var(--tt-well-edge), 0 10px 26px rgba(0, 0, 0, .3);
+  box-shadow:
+    0 0 0 1.5px var(--tt-well-edge),
+    0 0 0 5px rgba(20, 24, 60, .9),
+    0 0 0 6px rgba(140, 150, 255, .18),
+    0 0 40px -4px var(--tt-well-glow),
+    0 24px 40px -12px rgba(0, 0, 20, .6);
   overflow: hidden;
   /* המחוות מטופלות בקוד — בלי זה גרירה גוללת את הדף */
   touch-action: none;
@@ -84,16 +101,23 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: rgba(7, 9, 14, .78);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background:
+    radial-gradient(80% 50% at 50% 50%, rgba(110, 90, 255, .25), transparent 70%),
+    rgba(6, 8, 20, .72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 .tt-overlay[hidden] { display: none; }
 .tt-overlay-title {
   margin: 0;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #fff;
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -.02em;
+  background: linear-gradient(180deg, #fff, #b9c3ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgba(140, 150, 255, .6));
 }
 
 /* ------------------------- כפתורי שליטה -------------------------------- */
@@ -115,19 +139,19 @@
   min-height: 52px;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: .78rem;
   font-weight: 700;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--highlight), 0 3px 0 var(--edge), var(--shadow-sm);
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .08s var(--ease), background .12s;
+  transition: transform .08s var(--ease), box-shadow .08s var(--ease), background .12s;
 }
 .tt-btn svg {
   width: 24px;
@@ -138,7 +162,12 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tt-btn.is-down { transform: scale(.94); background: var(--accent-soft); }
+.tt-btn.is-down {
+  transform: translateY(3px);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: var(--highlight), 0 0 0 var(--edge);
+}
 .tt-btn-wide { grid-column: span 2; }
 
 @media (max-height: 720px) {
@@ -150,14 +179,14 @@
   position: fixed;
   z-index: 55;
   pointer-events: none;
-  font-weight: 800;
-  font-size: 1.05rem;
+  font-weight: 900;
+  font-size: 1.1rem;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+  text-shadow: 0 0 10px rgba(140, 160, 255, .9), 0 1px 3px rgba(0, 0, 0, .8);
   white-space: nowrap;
   animation: ttGain 1s var(--ease) forwards;
 }
-.gain.is-big { font-size: 1.4rem; color: #facc15; }
+.gain.is-big { font-size: 1.55rem; color: #ffe066; text-shadow: 0 0 14px rgba(255, 200, 40, .9), 0 2px 0 #b97800; }
 @keyframes ttGain {
   0%   { opacity: 0; transform: translate(-50%, 0) scale(.8); }
   20%  { opacity: 1; transform: translate(-50%, -10px) scale(1); }

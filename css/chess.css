@@ -14,11 +14,16 @@
 :root {
   --ch-light: #f0d9b5;
   --ch-dark: #b58863;
-  --ch-last: rgba(205, 210, 106, .75);
-  --ch-select: rgba(20, 85, 30, .5);
-  --ch-dot: rgba(20, 85, 30, .45);
-  --ch-hint: #2f6bff;
+  --ch-last: rgba(255, 228, 70, .55);
+  --ch-select: rgba(255, 214, 40, .62);
+  --ch-dot: rgba(30, 24, 10, .2);
+  --ch-hint: #4f5dff;
+  /* מסגרת עץ כהה סביב הלוח */
+  --ch-rim: linear-gradient(160deg, #6a4128, #4a2b18 55%, #3a2012);
   --sq: 44px;
+}
+:root[data-theme="dark"] {
+  --ch-rim: linear-gradient(160deg, #3d2a1f, #2a1a10 55%, #1f130b);
 }
 
 /* -------------------------------- פריסה --------------------------------- */
@@ -33,25 +38,47 @@
 .ch-player {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: calc(var(--sq) * 8);
+  gap: 10px;
+  width: calc(var(--sq) * 8 + 14px);
   max-width: 100%;
-  min-height: 26px;
+  min-height: 40px;
+  padding: 5px 12px 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--highlight), var(--shadow-sm);
   font-size: .86rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-2);
+  transition: border-color .2s, box-shadow .25s var(--ease), color .2s;
 }
-.ch-player.is-turn .ch-name { color: var(--accent); }
+/* השחקן שבתור "דולק" — מסגרת וצבע, וגם הנקודה פועמת */
+.ch-player.is-turn {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--highlight), 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow-md);
+}
+.ch-player.is-turn .ch-name { color: var(--text); }
+.ch-player.is-turn .ch-dot { animation: chTurn 1.6s ease-in-out infinite; }
+@keyframes chTurn { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 
+/* "אווטאר" — עיגול בצבע הכלים, עם ברק */
 .ch-dot {
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1.5px solid var(--text-2);
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 0;
+  box-shadow: 0 0 0 0 transparent;
 }
-.ch-dot.is-w { background: #fff; }
-.ch-dot.is-b { background: #222; border-color: #888; }
+.ch-dot.is-w {
+  background: linear-gradient(160deg, #ffffff, #e5e2da);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14), inset 0 -2px 0 rgba(0, 0, 0, .08);
+}
+.ch-dot.is-b {
+  background: linear-gradient(160deg, #4b4d55, #1a1b1f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -2px 0 rgba(0, 0, 0, .3);
+}
 
 .ch-captured {
   margin-inline-start: auto;
@@ -60,25 +87,38 @@
   gap: 0;
   font-size: calc(var(--sq) * .42);
   line-height: 1;
-  color: var(--text-2);
+  color: var(--muted);
+  letter-spacing: -.12em;
   font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
 }
 .ch-captured .adv {
-  margin-inline-start: 6px;
-  font-family: inherit;
-  font-size: .78rem;
+  margin-inline-start: 8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  font-family: var(--font);
+  font-size: .72rem;
   font-weight: 800;
-  color: var(--muted);
+  letter-spacing: 0;
+  color: var(--success);
 }
 
 .ch-board-wrap {
-  border-radius: 6px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
-  overflow: hidden;
+  padding: 7px;
+  border-radius: 14px;
+  background: var(--ch-rim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .18),
+    inset 0 -2px 0 rgba(0, 0, 0, .3),
+    0 24px 44px -20px rgba(40, 20, 5, .6),
+    0 6px 14px -6px rgba(0, 0, 0, .35);
 }
 
 .ch-board {
   position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
   display: grid;
   grid-template-columns: repeat(8, var(--sq));
   grid-template-rows: repeat(8, var(--sq));
@@ -87,6 +127,18 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ברק עדין מעל המשבצות (ומתחת לכלים) — הלוח נראה כמו עץ מלוטש ולא כמו
+   צבע שטוח */
+.ch-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, .16), transparent 40%, transparent 70%, rgba(60, 30, 0, .1));
 }
 
 /* ------------------------------- משבצת ---------------------------------- */
@@ -111,8 +163,11 @@
   inset: 0;
   pointer-events: none;
 }
-.ch-sq.is-last::before { background: var(--ch-last); opacity: .55; }
-.ch-sq.is-sel::before { background: var(--ch-select); opacity: .6; }
+.ch-sq.is-last::before { background: var(--ch-last); }
+.ch-sq.is-sel::before {
+  background: var(--ch-select);
+  box-shadow: inset 0 0 0 calc(var(--sq) * .05) rgba(255, 255, 255, .55);
+}
 .ch-sq.is-check::before {
   background: radial-gradient(circle, rgba(255, 0, 0, .9) 0%, rgba(231, 0, 0, .55) 35%, rgba(169, 0, 0, 0) 72%);
 }
@@ -139,18 +194,24 @@
 .ch-sq.is-target.is-capture::after {
   width: 100%;
   height: 100%;
-  background: radial-gradient(transparent 0 58%, var(--ch-dot) 60%);
+  border-radius: 0;
+  background: radial-gradient(transparent 0 64%, var(--ch-dot) 66%);
 }
-.ch-sq.is-over { box-shadow: inset 0 0 0 calc(var(--sq) * .06) rgba(255, 255, 255, .7); }
+@media (hover: hover) {
+  .ch-sq.is-target:hover::after { background: rgba(30, 24, 10, .32); }
+  .ch-sq.is-target.is-capture:hover::after { background: radial-gradient(transparent 0 64%, rgba(30, 24, 10, .4) 66%); }
+}
+.ch-sq.is-over { box-shadow: inset 0 0 0 calc(var(--sq) * .06) rgba(255, 255, 255, .8); }
 
 /* קואורדינטות בפינות — כמו בלוחות אמיתיים */
 .ch-coord {
   position: absolute;
-  font-size: calc(var(--sq) * .2);
-  font-weight: 800;
+  font-size: calc(var(--sq) * .21);
+  font-weight: 700;
   line-height: 1;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
+  opacity: .9;
 }
 .ch-coord.file { right: 3px; bottom: 2px; }
 .ch-coord.rank { left: 3px; top: 3px; }
@@ -174,15 +235,19 @@
 }
 /* לבן: מילוי לבן וקו מתאר כהה. שחור: מילוי כהה והילה בהירה דקה */
 .ch-pc.w {
-  color: #fff;
-  -webkit-text-stroke: calc(var(--sq) * .028) #1b1b1b;
+  color: #fffdf8;
+  -webkit-text-stroke: calc(var(--sq) * .03) #24211d;
   paint-order: stroke fill;
-  text-shadow: 0 calc(var(--sq) * .03) calc(var(--sq) * .04) rgba(0, 0, 0, .35);
 }
 .ch-pc.b {
-  color: #1f1f1f;
-  -webkit-text-stroke: calc(var(--sq) * .012) #000;
-  text-shadow: 0 0 calc(var(--sq) * .02) rgba(255, 255, 255, .35), 0 calc(var(--sq) * .03) calc(var(--sq) * .04) rgba(0, 0, 0, .3);
+  color: #26262b;
+  -webkit-text-stroke: calc(var(--sq) * .016) #0d0d10;
+  paint-order: stroke fill;
+}
+/* צל מגע — הכלי עומד על הלוח. filter ולא text-shadow: הוא עוקב אחרי
+   צורת הכלי כולל קו המתאר */
+.ch-pc.w, .ch-pc.b {
+  filter: drop-shadow(0 calc(var(--sq) * .04) calc(var(--sq) * .025) rgba(0, 0, 0, .38));
 }
 .ch-pc.is-lifted { opacity: .3; }
 .ch-pc.is-moving { transition: transform .18s var(--ease); z-index: 4; }
@@ -194,8 +259,9 @@
   width: var(--sq);
   height: var(--sq);
   pointer-events: none;
-  transform: translate(-50%, -60%) scale(1.15);
+  transform: translate(-50%, -60%) scale(1.22);
 }
+.ch-drag .ch-pc { filter: drop-shadow(0 calc(var(--sq) * .14) calc(var(--sq) * .08) rgba(0, 0, 0, .4)); }
 .ch-drag .ch-pc { position: absolute; }
 
 /* ------------------------------- מצב ------------------------------------ */
@@ -203,11 +269,21 @@
 .ch-status {
   margin: 2px 0 0;
   min-height: 1.3em;
-  font-size: .9rem;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  font-size: .86rem;
   font-weight: 700;
   color: var(--text-2);
 }
-.ch-status.is-check { color: var(--error); }
+.ch-status.is-check {
+  color: var(--error);
+  background: var(--error-soft);
+  border-color: color-mix(in srgb, var(--error) 30%, transparent);
+  animation: chShake .4s var(--ease);
+}
+@keyframes chShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .ch-status.is-thinking::after {
   content: "";
   display: inline-block;
@@ -223,7 +299,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  width: calc(var(--sq) * 8);
+  width: calc(var(--sq) * 8 + 14px);
   max-width: 100%;
 }
 
@@ -232,7 +308,7 @@
   display: flex;
   flex-wrap: nowrap;
   gap: 4px;
-  width: calc(var(--sq) * 8);
+  width: calc(var(--sq) * 8 + 14px);
   max-width: 100%;
   min-height: 30px;
   margin: 0;
@@ -245,8 +321,8 @@
 .ch-moves:empty::before { content: "—"; color: var(--muted); padding: 2px 6px; }
 .ch-moves li { flex: 0 0 auto; display: flex; gap: 3px; align-items: baseline; }
 .ch-moves .n { color: var(--muted); font-weight: 600; }
-.ch-moves .m { padding: 1px 5px; border-radius: 6px; font-weight: 700; color: var(--text-2); }
-.ch-moves .m.is-last { background: var(--accent-soft); color: var(--accent); }
+.ch-moves .m { padding: 2px 7px; border-radius: 7px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ch-moves .m.is-last { background: var(--accent-fill); color: #fff; box-shadow: 0 3px 8px -3px var(--accent-glow); }
 
 /* --------------------------- משחק חדש / הכתרה --------------------------- */
 
@@ -277,7 +353,7 @@
 .ch-seg button[aria-pressed="true"] {
   background: var(--surface);
   color: var(--accent);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 0 var(--edge), var(--shadow-md);
 }
 
 .ch-promo {
@@ -290,11 +366,14 @@
   position: relative;
   aspect-ratio: 1;
   --sq: 64px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 14px;
   background: var(--ch-light);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), 0 3px 0 #a07752, var(--shadow-sm);
   cursor: pointer;
+  transition: transform .14s var(--spring);
 }
+@media (hover: hover) { .ch-promo button:hover { transform: translateY(-3px); } }
 .ch-promo button:nth-child(even) { background: var(--ch-dark); }
 
 /* ------------------------------ עזרה ------------------------------------ */

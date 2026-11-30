@@ -378,6 +378,7 @@
       const used = g.countOfValue(v);
       const left = N - used;
       btn.lastChild.textContent = left > 0 ? left : '✓';
+      btn.style.setProperty('--p', Math.min(1, used / N).toFixed(3));
       btn.classList.toggle('is-done', left <= 0);
       btn.classList.toggle('is-notes', state.notesMode);
     }
@@ -719,6 +720,36 @@
     setTimeout(() => cell.classList.remove(cls), 500);
   }
 
+  /**
+   * שורה/עמודה/תיבה (ואלכסון) שהושלמו נכון במהלך הזה — גל קצר עליהן.
+   * ויזואלי בלבד: לא משנה מצב ולא חושף מידע (רק יחידות שכבר מלאות ונכונות).
+   */
+  function celebrateUnits(i) {
+    const g = state.game;
+    const spec = g.spec;
+    if (!spec.unitsOfCell || !spec.units) return;
+    const done = [];
+    for (const u of spec.unitsOfCell[i]) {
+      const cells = spec.units[u];
+      if (cells.every((c) => g.values[c] && g.values[c] === g.solution[c])) done.push(cells);
+    }
+    // הלוח כולו הושלם — גל הניצחון מטפל בזה
+    if (!done.length || g.remainingCells() === 0) return;
+    const step = spec.N === 16 ? 18 : 34;
+    done.forEach((cells) => {
+      cells.forEach((c) => {
+        const cell = state.cellEls[c];
+        if (!cell) return;
+        const d = Math.abs(spec.rowOf[c] - spec.rowOf[i]) + Math.abs(spec.colOf[c] - spec.colOf[i]);
+        cell.style.setProperty('--ud', d * step + 'ms');
+        cell.classList.remove('is-unit');
+        void cell.offsetWidth;
+        cell.classList.add('is-unit');
+        setTimeout(() => cell.classList.remove('is-unit'), d * step + 600);
+      });
+    });
+  }
+
   /** הזנת ערך לתא הנבחר (או פתק, לפי המצב). */
   function enterValue(v) {
     const g = state.game;
@@ -746,6 +777,7 @@
         if (entry) entry.before.forEach((s) => renderCell(s.i));
         animateCell(i, 'is-pop');
         if (res.mistake && state.prefs.showErrors) animateCell(i, 'is-shake');
+        else if (!res.mistake) celebrateUnits(i);
       }
     }
 

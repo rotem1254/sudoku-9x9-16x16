@@ -11,17 +11,26 @@
  * =========================================================================== */
 
 /* ------------------------------ צבעי המשחק ------------------------------ */
+/*
+ * הלוח הוא "מגש חרס" שקוע, והאריחים הם לבנים עבות: הדרגה מלמעלה למטה,
+ * ברק בקצה העליון ושפה כהה בתחתית — כך שכל אריח נראה כמו גוש שאפשר
+ * להרים. הצבעים נשארים בשפה החמה של המשחק, רק עשירים יותר.
+ */
 
 :root {
-  --g2-panel: #bbada0;        /* פאנל הלוח */
-  --g2-empty: rgba(238, 228, 218, .45); /* תא ריק */
-  --g2-text-dark: #776e65;    /* טקסט על אריחים בהירים (2, 4) */
-  --g2-text-light: #f9f6f2;   /* טקסט על אריחים כהים */
+  --g2-panel: linear-gradient(180deg, #cdbcaa, #b9a692);
+  --g2-panel-edge: #9d8a75;
+  --g2-empty: rgba(255, 250, 242, .34);
+  --g2-empty-shadow: inset 0 2px 4px rgba(90, 60, 30, .16);
+  --g2-text-dark: #6b5e52;    /* טקסט על אריחים בהירים (2, 4) */
+  --g2-text-light: #fffaf3;   /* טקסט על אריחים כהים */
 }
 
 :root[data-theme="dark"] {
-  --g2-panel: #2b2723;
-  --g2-empty: rgba(255, 255, 255, .06);
+  --g2-panel: linear-gradient(180deg, #2b2734, #211e29);
+  --g2-panel-edge: #121019;
+  --g2-empty: rgba(255, 255, 255, .055);
+  --g2-empty-shadow: inset 0 2px 4px rgba(0, 0, 0, .35);
 }
 
 /* -------------------------------- פריסה --------------------------------- */
@@ -30,7 +39,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 /* --------------------------------- הלוח --------------------------------- */
@@ -42,16 +51,26 @@
   max-width: 440px;
   aspect-ratio: 1;
   padding: var(--gap);
-  border-radius: 12px;
+  border-radius: 20px;
   background: var(--g2-panel);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 0 -2px 0 rgba(0, 0, 0, .08),
+    0 5px 0 var(--g2-panel-edge),
+    0 22px 40px -14px rgba(80, 50, 20, .45);
   /* ההחלקה מטופלת בקוד, ובלי זה המגע גולל את הדף באמצע מהלך */
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
+:root[data-theme="dark"] .board {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    0 5px 0 var(--g2-panel-edge),
+    0 22px 44px -14px rgba(0, 0, 0, .8);
+}
 
-/* רשת תאי הרקע — 16 בארות ריקות, מתחת לשכבת האריחים */
+/* רשת תאי הרקע — 16 בארות שקועות, מתחת לשכבת האריחים */
 .grid-bg {
   position: absolute;
   inset: var(--gap);
@@ -61,8 +80,9 @@
   gap: var(--gap);
 }
 .grid-bg .cell {
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--g2-empty);
+  box-shadow: var(--g2-empty-shadow);
 }
 
 /* שכבת האריחים — כל אריח ממוקם אבסולוטית לפי תא הרקע */
@@ -75,60 +95,80 @@
 /* ------------------------------- אריח ---------------------------------- */
 
 .tile {
+  /* כל אריח מוגדר ע"י שלושה צבעים: עליון, תחתון ושפה */
+  --t1: #d8cbbd;
+  --t2: #cdc1b4;
+  --te: #b2a596;
+  --glow: transparent;
   position: absolute;
   top: 0;
   right: auto;
   left: 0;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -.03em;
   line-height: 1;
   color: var(--g2-text-light);
-  background: #cdc1b4;
+  background: linear-gradient(180deg, var(--t1), var(--t2));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .5),
+    inset 0 -5px 0 var(--te),
+    0 4px 8px -2px rgba(60, 35, 15, .3),
+    0 0 22px var(--glow);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .12);
   /* translate מגיע מה-JS (מיקום התא). הזזה מונפשת, הופעה/מיזוג מונפשים */
-  transition: transform .1s ease-in-out;
+  transition: transform .11s cubic-bezier(.3, .7, .4, 1);
   will-change: transform;
 }
+/* הספרה יושבת מעט מעל השפה התחתונה, במרכז "הפנים" של האריח */
+.tile .tile-val { transform: translateY(-2px); }
 
 /* מונע הבהוב בטעינה ובשינוי גודל — מיקום בלי אנימציה */
 .board.no-anim .tile { transition: none; }
 
-/* צבעי הערכים — הפלטה הקלאסית */
-.tile[data-val="2"]    { background: #eee4da; color: var(--g2-text-dark); }
-.tile[data-val="4"]    { background: #ede0c8; color: var(--g2-text-dark); }
-.tile[data-val="8"]    { background: #f2b179; }
-.tile[data-val="16"]   { background: #f59563; }
-.tile[data-val="32"]   { background: #f67c5f; }
-.tile[data-val="64"]   { background: #f65e3b; }
-.tile[data-val="128"]  { background: #edcf72; }
-.tile[data-val="256"]  { background: #edcc61; }
-.tile[data-val="512"]  { background: #edc850; }
-.tile[data-val="1024"] { background: #edc53f; }
-.tile[data-val="2048"] { background: #edc22e; }
-/* מעבר ל-2048 — גוון כהה אחיד */
-.tile.is-super { background: #3c3a32; }
+/* צבעי הערכים */
+.tile[data-val="2"]    { --t1: #fffaf2; --t2: #f1e7d9; --te: #d9c9b2; color: var(--g2-text-dark); text-shadow: none; }
+.tile[data-val="4"]    { --t1: #fdf1db; --t2: #efdfbf; --te: #d4bf96; color: var(--g2-text-dark); text-shadow: none; }
+.tile[data-val="8"]    { --t1: #ffc58e; --t2: #f6a25f; --te: #d27c37; }
+.tile[data-val="16"]   { --t1: #ffa777; --t2: #f5844a; --te: #cd5f25; }
+.tile[data-val="32"]   { --t1: #ff8e72; --t2: #f3684a; --te: #c84427; }
+.tile[data-val="64"]   { --t1: #ff7553; --t2: #ec4823; --te: #b92f0e; }
+.tile[data-val="128"]  { --t1: #fbe08a; --t2: #efc65a; --te: #c89c2e; --glow: rgba(243, 205, 90, .35); }
+.tile[data-val="256"]  { --t1: #fadb74; --t2: #ecbf43; --te: #c3961d; --glow: rgba(243, 200, 70, .42); }
+.tile[data-val="512"]  { --t1: #f9d660; --t2: #eab72f; --te: #bd8d10; --glow: rgba(240, 190, 50, .5); }
+.tile[data-val="1024"] { --t1: #fdd34c; --t2: #e8ae18; --te: #b78600; --glow: rgba(240, 180, 30, .6); }
+.tile[data-val="2048"] {
+  --t1: #ffe25a; --t2: #f2b705; --te: #bb8800; --glow: rgba(255, 190, 0, .75);
+  overflow: hidden;
+}
+/* ברק שחולף על 2048 כל כמה שניות */
+.tile[data-val="2048"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: g2Shine 3.2s ease-in-out infinite;
+}
+@keyframes g2Shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+/* מעבר ל-2048 — סגול-לילה עמוק */
+.tile.is-super { --t1: #5d5590; --t2: #3c3566; --te: #221d40; --glow: rgba(120, 100, 255, .5); }
 
-/* אריחים גבוהים זוהרים מעט, כמו במקור */
-.tile[data-val="128"],
-.tile[data-val="256"],
-.tile[data-val="512"] { box-shadow: 0 0 16px rgba(243, 215, 116, .35); }
-.tile[data-val="1024"],
-.tile[data-val="2048"] { box-shadow: 0 0 22px rgba(237, 194, 46, .55); }
-
-/* הופעת אריח חדש */
-.tile.is-new { animation: g2Appear .16s ease-in-out; }
+/* הופעת אריח חדש — צומח מהמרכז עם קפיצה קטנה */
+.tile.is-new { animation: g2Appear .22s cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes g2Appear {
-  0% { transform: translate(var(--tx), var(--ty)) scale(0); }
-  100% { transform: translate(var(--tx), var(--ty)) scale(1); }
+  0% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 1; }
 }
 
 /* קפיצת מיזוג — האריח שנוצר מזוג "פועם" */
-.tile.is-merged { animation: g2Pop .16s ease-in-out; }
+.tile.is-merged { animation: g2Pop .2s cubic-bezier(.34, 1.56, .64, 1); z-index: 2; }
 @keyframes g2Pop {
-  0% { transform: translate(var(--tx), var(--ty)) scale(1); }
-  50% { transform: translate(var(--tx), var(--ty)) scale(1.18); }
+  0% { transform: translate(var(--tx), var(--ty)) scale(.9); }
+  45% { transform: translate(var(--tx), var(--ty)) scale(1.2); }
   100% { transform: translate(var(--tx), var(--ty)) scale(1); }
 }
 
@@ -139,10 +179,10 @@
   position: fixed;
   z-index: 55;
   pointer-events: none;
-  font-weight: 800;
-  font-size: 1.1rem;
-  color: var(--accent);
-  text-shadow: 0 1px 2px var(--bg);
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: #f08a2a;
+  text-shadow: 0 1px 0 #fff, 0 2px 8px rgba(240, 138, 42, .45);
   animation: g2Gain .8s var(--ease) forwards;
 }
 @keyframes g2Gain {
@@ -166,6 +206,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile { transition: none; }
-  .tile.is-new, .tile.is-merged { animation: none; }
+  .tile.is-new, .tile.is-merged, .tile[data-val="2048"]::after { animation: none; }
   .gain { animation-duration: .4s; }
 }

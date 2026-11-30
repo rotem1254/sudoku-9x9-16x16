@@ -27,7 +27,9 @@
   /* יחס גובה/רוחב של אבן, ועובי הצד כחלק מהרוחב. בטלפון הצד דק יותר —
      כל פיקסל שהולך לתלת-ממד נלקח מהפנים של האבן */
   const RATIO = 1.32;
-  const depthRatio = () => (window.innerWidth < 520 ? 0.08 : 0.12);
+  // עובי האבן ביחס לרוחבה. בטלפון זה כמעט חינם: הרוחב מעוגל כלפי מטה
+  // לפיקסל שלם, ועובי 0.15 במקום 0.08 משאיר את האבן באותו רוחב בדיוק
+  const depthRatio = () => (window.innerWidth < 520 ? 0.15 : 0.14);
   const MAX_TW = 58;
 
   /* --------------------------------------------------------------------- */
@@ -213,6 +215,7 @@
       b.type = 'button';
       b.className = 'mj-tile';
       b.dataset.id = String(t.id);
+      b.dataset.z = String(t.z); // הבהרה לפי קומה — ב-CSS
       b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces);
       place(t, b);
       state.els.set(t.id, b);

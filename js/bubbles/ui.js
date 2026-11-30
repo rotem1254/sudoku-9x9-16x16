@@ -27,13 +27,15 @@
 
   /* הצבעים הקלאסיים של המשחק — זהים באור ובחושך. הסדר קבוע כי הוא נשמר
      במשחק השמור */
-  const COLORS = ['#1818d8', '#00d4dc', '#dc1adc', '#10c010', '#f0dc00', '#e01010'];
+  /* גוני "סוכרייה" — רוויים אבל לא צורבים, וכל אחד שונה מספיק בבהירות
+     כדי שגם בלי צבע אפשר להבדיל. הסדר נשמר במשחק השמור ולכן קבוע */
+  const COLORS = ['#2f56ff', '#14c6e6', '#e23ad2', '#2cc54a', '#ffc21a', '#f2304a'];
   const NAMES = ['כחולה', 'תכלת', 'ורודה', 'ירוקה', 'צהובה', 'אדומה'];
   /* בועות הכסף שסופרות את היריות עד שורה חדשה */
-  const SILVER = '#b4b4bc';
+  const SILVER = '#c3c6d6';
   const SILVER_GAP = 1.3;
 
-  const ARROW = '#8286ee';
+  const ARROW = '#ffffff';
   const ARROW_LEN = 3.3;
   /* שוליים סביב הלוח, ביחידות קוטר */
   const PAD = 0.4;
@@ -157,6 +159,7 @@
     const dark = pref === 'dark' ||
       (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (dims.world) buildBackdrop();
     requestDraw();
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -180,7 +183,7 @@
     dims.oy = PAD;
     dims.W = w.width + PAD * 2;
     dims.H = w.height + PAD;
-    const cssW = el.board.clientWidth || 360;
+    const cssW = el.canvas.clientWidth || el.board.clientWidth || 360;
     const cssH = cssW * (dims.H / dims.W);
     el.canvas.style.height = cssH + 'px';
     el.canvas.width = Math.round(cssW * dims.dpr);
@@ -194,50 +197,129 @@
   const X = (x) => (x + dims.ox) * dims.S;
   const Y = (y) => (y + dims.oy) * dims.S;
 
+  /* שוליים סביב כל ספרייט — מקום לצל הרך שמתחת לבועה. הספרייט ממורכז,
+     ולכן bubble() שמצייר אותו לפי מרכזו לא צריך לדעת עליהם */
+  const SPRITE_PAD = 0.14;
+
   function buildSprites() {
     const R = Math.max(4, Math.round(dims.S * 0.5));
+    const pad = Math.ceil(R * SPRITE_PAD * 2) + 1;
     sprites = COLORS.concat([SILVER]).map((base, i) => {
       const c = document.createElement('canvas');
-      c.width = c.height = R * 2 + 2;
+      c.width = c.height = R * 2 + pad * 2;
       const g = c.getContext('2d');
-      const cx = R + 1, cy = R + 1;
+      const cx = c.width / 2, cy = c.height / 2;
+      const r = R - 0.5;
 
-      /* גוף — כדור מבריק בסגנון הקלאסי: מרכז בהיר, שפה כהה */
-      const grad = g.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.05, cx, cy, R);
-      grad.addColorStop(0, mix(base, '#ffffff', 0.45));
-      grad.addColorStop(0.5, base);
-      grad.addColorStop(0.9, mix(base, '#000000', 0.45));
-      grad.addColorStop(1, mix(base, '#000000', 0.6));
+      /* צל רך מתחת — הבועה "יושבת" על הלוח ולא מודבקת אליו */
+      g.save();
+      g.shadowColor = 'rgba(10, 6, 40, .38)';
+      g.shadowBlur = R * 0.28;
+      g.shadowOffsetY = R * 0.12;
+      g.fillStyle = base;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+
+      /* גוף — הדרגה כדורית: מרכז בהיר מוסט למעלה, שפה עמוקה */
+      const grad = g.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.05, cx, cy + R * 0.1, R * 1.05);
+      grad.addColorStop(0, mix(base, '#ffffff', 0.5));
+      grad.addColorStop(0.35, mix(base, '#ffffff', 0.12));
+      grad.addColorStop(0.75, base);
+      grad.addColorStop(1, mix(base, '#000000', 0.42));
       g.fillStyle = grad;
       g.beginPath();
-      g.arc(cx, cy, R - 0.5, 0, Math.PI * 2);
+      g.arc(cx, cy, r, 0, Math.PI * 2);
       g.fill();
 
-      /* אור מוחזר בתחתית-ימין */
       g.save();
       g.beginPath();
-      g.arc(cx, cy, R - 0.5, 0, Math.PI * 2);
+      g.arc(cx, cy, r, 0, Math.PI * 2);
       g.clip();
-      const back = g.createRadialGradient(cx + R * 0.45, cy + R * 0.5, 0, cx + R * 0.45, cy + R * 0.5, R * 0.6);
-      back.addColorStop(0, 'rgba(255,255,255,.45)');
+
+      /* אור מוחזר — חצי סהר בהיר בתחתית, כמו סוכרייה שקופה */
+      const back = g.createRadialGradient(cx, cy + R * 0.95, R * 0.1, cx, cy + R * 0.7, R * 0.75);
+      back.addColorStop(0, 'rgba(255,255,255,.55)');
       back.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = back;
       g.fillRect(0, 0, c.width, c.height);
+
+      /* ברק עליון רחב — "זכוכית" על החצי העליון */
+      const gloss = g.createLinearGradient(0, cy - R, 0, cy);
+      gloss.addColorStop(0, 'rgba(255,255,255,.75)');
+      gloss.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gloss;
+      g.beginPath();
+      g.ellipse(cx, cy - R * 0.42, R * 0.66, R * 0.44, 0, 0, Math.PI * 2);
+      g.fill();
       g.restore();
 
-      /* ברק — כתם לבן חד בשמאל-למעלה */
-      const spec = g.createRadialGradient(cx - R * 0.38, cy - R * 0.42, 0, cx - R * 0.38, cy - R * 0.42, R * 0.34);
-      spec.addColorStop(0, 'rgba(255,255,255,1)');
-      spec.addColorStop(0.5, 'rgba(255,255,255,.75)');
-      spec.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = spec;
+      /* שפה דקה — מפרידה בין שתי בועות באותו צבע */
+      g.lineWidth = Math.max(1, R * 0.07);
+      g.strokeStyle = mix(base, '#000000', 0.5);
+      g.globalAlpha = 0.55;
       g.beginPath();
-      g.ellipse(cx - R * 0.38, cy - R * 0.42, R * 0.34, R * 0.26, -0.7, 0, Math.PI * 2);
+      g.arc(cx, cy, r - g.lineWidth / 2, 0, Math.PI * 2);
+      g.stroke();
+      g.globalAlpha = 1;
+
+      /* נקודת ברק חדה */
+      g.fillStyle = 'rgba(255,255,255,.95)';
+      g.beginPath();
+      g.ellipse(cx - R * 0.36, cy - R * 0.46, R * 0.16, R * 0.1, -0.6, 0, Math.PI * 2);
       g.fill();
 
       if (state.prefs.symbols && i < COLORS.length) drawSymbol(g, i, cx, cy, R * 0.32);
       return c;
     });
+    buildBackdrop();
+  }
+
+  /* --- רקע הלוח: הדרגה, הילה ו"בוקה" — מצויר פעם אחת לכל שינוי גודל --- */
+  let backdrop = null;
+  function buildBackdrop() {
+    const W = el.canvas.width, H = el.canvas.height;
+    if (!W || !H) return;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    if (dark) {
+      bg.addColorStop(0, '#1b1546');
+      bg.addColorStop(0.55, '#2a1d63');
+      bg.addColorStop(1, '#3b1f6e');
+    } else {
+      bg.addColorStop(0, '#5b6cff');
+      bg.addColorStop(0.55, '#7a5cff');
+      bg.addColorStop(1, '#b05cf0');
+    }
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    /* הילה רכה מאחורי התותח */
+    const glow = g.createRadialGradient(W / 2, H, 0, W / 2, H, H * 0.55);
+    glow.addColorStop(0, dark ? 'rgba(255,120,220,.28)' : 'rgba(255,200,255,.45)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+
+    /* בוקה — עיגולי אור מפוזרים, במקומות קבועים כדי שלא "ירקדו" */
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 18; k++) {
+      const x = rnd() * W, y = rnd() * H, r = (0.15 + rnd() * 0.5) * dims.S;
+      const b = g.createRadialGradient(x, y, 0, x, y, r);
+      b.addColorStop(0, 'rgba(255,255,255,' + (0.08 + rnd() * 0.12).toFixed(2) + ')');
+      b.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = b;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    backdrop = c;
   }
 
   /** צורה לבנה לכל צבע, למי שמתקשה להבחין בין הצבעים. */
@@ -332,39 +414,45 @@
     ctx.closePath();
   }
 
-  /** מסגרת הלוח — קו כהה ולצידו קו בהיר, כמו חריטה בפאנל. */
+  /** שדה המשחק — זכוכית בהירה ושקופה מעל הרקע, עם קו תחתית מקווקו. */
   function drawFrame(now, danger) {
     const S = dims.S;
     const w = dims.world;
     const m = 0.2;
     const x = X(-m), y = Y(-m);
     const fw = (w.width + m * 2) * S, fh = (w.lineY + m) * S;
-    const r = S * 0.4;
-    const lw = Math.max(1, S * 0.07);
+    const r = S * 0.45;
     ctx.save();
-    ctx.lineWidth = lw;
-    ctx.strokeStyle = 'rgba(255,255,255,.75)';
-    roundRect(x + lw, y + lw, fw, fh, r);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(96,96,190,.6)';
     roundRect(x, y, fw, fh, r);
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, S * 0.05);
+    ctx.strokeStyle = 'rgba(255,255,255,.28)';
     ctx.stroke();
+
+    /* קו הסיום — מקווקו ושקט; מתעורר באדום כשמתקרבים אליו */
+    ctx.setLineDash([S * 0.18, S * 0.18]);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1.5, S * (danger ? 0.1 : 0.06));
     if (danger) {
-      /* הבועות שורה אחת מהתחתית — קו התחתית מהבהב באדום */
-      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 150);
-      ctx.strokeStyle = '#e01010';
-      ctx.lineWidth = Math.max(2, S * 0.1);
-      ctx.beginPath();
-      ctx.moveTo(x + r, y + fh);
-      ctx.lineTo(x + fw - r, y + fh);
-      ctx.stroke();
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 150);
+      ctx.strokeStyle = '#ff4d6a';
+      ctx.shadowColor = '#ff4d6a';
+      ctx.shadowBlur = S * 0.4;
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,.4)';
     }
+    ctx.beginPath();
+    ctx.moveTo(x + r, y + fh);
+    ctx.lineTo(x + fw - r, y + fh);
+    ctx.stroke();
     ctx.restore();
   }
 
   function draw(now) {
     const g = state.game;
-    ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+    if (backdrop) ctx.drawImage(backdrop, 0, 0);
+    else ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
 
     drawFrame(now, inDanger());
 
@@ -392,9 +480,41 @@
     state.pops.forEach((p) => {
       const t = (now - p.t0) / 240;
       if (t < 0) { bubble(p.color, p.x, p.y); return; }
-      bubble(p.color, p.x, p.y, 1 + t * 0.5, Math.max(0, 1 - t));
+      if (t < 1) bubble(p.color, p.x, p.y, 1 + t * 0.5, Math.max(0, 1 - t));
+      drawSparks(p, (now - p.t0) / POP_MS);
     });
     state.drops.forEach((d) => bubble(d.color, d.x, d.y, 1, d.alpha));
+  }
+
+  /* ניצוצות הפיצוץ: שש טיפות בצבע הבועה ושתי נקודות לבנות, בזוויות
+     שנקבעות לפי המיקום — כך הם יציבים בין פריימים בלי לשמור מצב */
+  const POP_MS = 420;
+  function drawSparks(p, t) {
+    if (t <= 0 || t >= 1 || reducedMotion) return;
+    const S = dims.S;
+    const e = 1 - Math.pow(1 - t, 3);
+    const base = (p.x * 7.3 + p.y * 3.1) % (Math.PI * 2);
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    for (let k = 0; k < 8; k++) {
+      const a = base + (k * Math.PI * 2) / 8;
+      const d = (0.55 + (k % 3) * 0.22) * e;
+      const px = X(p.x + Math.cos(a) * d);
+      const py = Y(p.y + Math.sin(a) * d + t * t * 0.5);
+      const rr = S * (k % 4 === 0 ? 0.07 : 0.11) * (1 - t * 0.6);
+      ctx.fillStyle = k % 4 === 0 ? '#ffffff' : COLORS[p.color] || '#fff';
+      ctx.beginPath();
+      ctx.arc(px, py, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    /* טבעת הדף */
+    ctx.globalAlpha = (1 - t) * 0.6;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1, S * 0.05 * (1 - t));
+    ctx.beginPath();
+    ctx.arc(X(p.x), Y(p.y), S * (0.45 + e * 0.45), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawGuide() {
@@ -414,7 +534,7 @@
 
     ctx.save();
     ctx.fillStyle = ARROW;
-    ctx.globalAlpha = 0.7;
+    ctx.globalAlpha = 0.6;
     let seg = 0;
     for (let d = ARROW_LEN + 0.3; d < total; d += gap) {
       while (seg < pts.length - 2 && cum[seg + 1] < d) seg++;
@@ -437,22 +557,44 @@
     const S = dims.S;
     const s = dims.world.shooter;
 
-    /* החץ — קו עם ראש פתוח, מתחיל מעל הבועה שבתותח */
+    /* כן הירי — טבעת זכוכית מתחת לבועה שבתותח */
+    ctx.save();
+    const bx = X(s.x), by = Y(s.y);
+    const ring = ctx.createRadialGradient(bx, by, S * 0.45, bx, by, S * 0.85);
+    ring.addColorStop(0, 'rgba(255,255,255,.35)');
+    ring.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = ring;
+    ctx.beginPath();
+    ctx.arc(bx, by, S * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, S * 0.06);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath();
+    ctx.arc(bx, by, S * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    /* קו הכיוון — נקודות שהולכות וקטנות, וחץ קטן בקצה */
     if (!g.over) {
       ctx.save();
-      ctx.translate(X(s.x), Y(s.y));
+      ctx.translate(bx, by);
       ctx.rotate(-state.aim.angle);
-      ctx.strokeStyle = ARROW;
-      ctx.lineWidth = Math.max(1.5, S * 0.1);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.fillStyle = ARROW;
+      const n = 7;
+      for (let k = 0; k < n; k++) {
+        const d = 0.85 + (k * (ARROW_LEN - 1.1)) / (n - 1);
+        ctx.globalAlpha = 0.95 - k * 0.09;
+        ctx.beginPath();
+        ctx.arc(S * d, 0, S * (0.11 - k * 0.008), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.9;
       ctx.beginPath();
-      ctx.moveTo(S * 0.55, 0);
-      ctx.lineTo(S * ARROW_LEN, 0);
-      ctx.moveTo(S * (ARROW_LEN - 0.42), -S * 0.3);
-      ctx.lineTo(S * ARROW_LEN, 0);
-      ctx.lineTo(S * (ARROW_LEN - 0.42), S * 0.3);
-      ctx.stroke();
+      ctx.moveTo(S * (ARROW_LEN + 0.05), 0);
+      ctx.lineTo(S * (ARROW_LEN - 0.32), -S * 0.2);
+      ctx.lineTo(S * (ARROW_LEN - 0.32), S * 0.2);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
@@ -495,7 +637,7 @@
       if (f.seg >= f.path.length - 1) land(now);
     }
 
-    state.pops = state.pops.filter((p) => now - p.t0 < 240);
+    state.pops = state.pops.filter((p) => now - p.t0 < (reducedMotion ? 240 : POP_MS));
 
     const h = dims.world.height;
     state.drops.forEach((d) => {

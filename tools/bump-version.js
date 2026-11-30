@@ -53,7 +53,7 @@ function collectAssets(dir, out, base) {
     }
     // sw.js מנוהל ע"י הדפדפן ואינו נטען עם ?v=
     if (rel === 'sw.js') continue;
-    if (/\.(css|js|svg|png|webmanifest)$/.test(entry.name)) out.push(rel);
+    if (/\.(css|js|svg|png|webmanifest|woff2)$/.test(entry.name)) out.push(rel);
   }
   return out;
 }

@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = 'e2a72d44';
+const VERSION = '98ec4f7d';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -54,6 +54,8 @@ const PRECACHE = [
   'css/sudoku.css',
   'css/tetris.css',
   'css/theme.css',
+  'fonts/rubik-hebrew.woff2',
+  'fonts/rubik-latin.woff2',
   'icon.svg',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
