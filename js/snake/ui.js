@@ -181,17 +181,32 @@
   /* --------------------------------------------------------------------- */
 
   const dims = { cell: 24, dpr: 1 };
+  /* אותו תנאי כמו ב-theme.css ו-snake.css */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
 
   function resize() {
     const g = state.game;
     dims.dpr = Math.min(window.devicePixelRatio || 1, 3);
     el.pad.hidden = !state.prefs.pad;
 
-    const border = 16;
-    const availW = (el.field.parentElement.clientWidth || 360) - border;
-    const top = el.field.getBoundingClientRect().top + window.scrollY;
-    const padH = state.prefs.pad ? el.pad.offsetHeight + 12 : 0;
-    const availH = window.innerHeight - top - border - padH - 56;
+    let border = 16;
+    let availW, availH;
+    if (LANDSCAPE.matches) {
+      // לרוחב (ראו snake.css): הלוח בטור משלו לכל הגובה, והחצים בעמודה
+      // שבצד — לכן לא מפחיתים את גובהם. הרוחב: מה שנשאר אחרי העמודה
+      const app = el.field.closest('.app');
+      const cs = getComputedStyle(app);
+      const side = parseFloat(cs.getPropertyValue('--sn-side')) || 214;
+      const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      border = 12;
+      availW = inner - side - (parseFloat(cs.columnGap) || 14) - border;
+      availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - border;
+    } else {
+      availW = (el.field.parentElement.clientWidth || 360) - border;
+      const top = el.field.getBoundingClientRect().top + window.scrollY;
+      const padH = state.prefs.pad ? el.pad.offsetHeight + 12 : 0;
+      availH = window.innerHeight - top - border - padH - 56;
+    }
     const cell = Math.max(14, Math.min(40, Math.floor(Math.min(availW / g.cols, availH / g.rows))));
     dims.cell = cell;
 

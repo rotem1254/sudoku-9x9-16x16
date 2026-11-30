@@ -206,7 +206,23 @@
   /* מידות                                                                  */
   /* --------------------------------------------------------------------- */
 
+  /* אותו תנאי כמו ב-theme.css ו-chess.css */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+
   function resize() {
+    if (LANDSCAPE.matches) {
+      // לרוחב: הלוח בטור משלו לכל הגובה, וכל השאר בעמודה שלצידו
+      // (ראו chess.css). פחות מסגרת העץ (2 × 6px)
+      const app = el.stage.closest('.app');
+      const cs = getComputedStyle(app);
+      const side = parseFloat(cs.getPropertyValue('--ch-side')) || 236;
+      const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const availW = inner - side - (parseFloat(cs.columnGap) || 18) - 12;
+      const availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
+      const sq = Math.max(28, Math.min(72, Math.floor(Math.min(availW, availH) / 8)));
+      el.stage.style.setProperty('--sq', sq + 'px');
+      return;
+    }
     // פחות מסגרת העץ סביב הלוח (2 × 7px)
     const availW = (el.stage.clientWidth || 360) - 14;
     const top = el.board.getBoundingClientRect().top + window.scrollY;

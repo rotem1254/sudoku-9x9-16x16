@@ -274,9 +274,18 @@
    * יד מקבלת חלק מהרוחב והקלפים בה חופפים יותר; אם גם אז לא נכנס, הקלף
    * עצמו קטן — עד שכל קלף עדיין מציג את הפינה שלו
    */
-  function layout() {
+  /* טלפון לרוחב — אותו תנאי כמו ב-CSS. שם השולחן תופס את כל הגובה בצד
+     אחד, ולכן הקלפים נגזרים מגובה השולחן עצמו ולא מגובה החלון */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+
+  function layout(shrink) {
+    shrink = typeof shrink === 'number' ? shrink : 0;
     const t = state.table;
     const W = Math.max(240, el.table.clientWidth - 28);
+    const land = LANDSCAPE.matches;
+    // עיגול ההימור מוסתר ב-renderControls, שרץ אחרי הציור. בלי זה המדידה
+    // שלמטה רואה גם אותו וגם את היד — והקלפים מתכווצים בלי סיבה
+    el.betSpot.hidden = t.phase !== 'bet';
     // כל מה שאינו קלפים תופס בערך 540px; שתי שורות קלפים חולקות את השאר
     const byHeight = (window.innerHeight - 540) / 2.8;
     // במחשב "540" קטן מדי: מסילות השולחן, הדפס הלבד והריווח גדולים יותר,
@@ -289,7 +298,12 @@
     const rows = Math.max(el.dealerCards.offsetHeight, cur * 1.4) + Math.max(el.hands.offsetHeight, cur * 1.4);
     const DOCK = 150;
     const byMeasure = (window.innerHeight - (tableBottom - rows) - DOCK) / 2.8;
-    const base = Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure)));
+    // לרוחב: מסילה, שתי כותרות אזור, ריווח ופס הדפס צר — כ-135px; השאר
+    // לשתי שורות הקלפים. כל עוד משהו גולש, מקטינים שוב (ראה סוף הפונקציה)
+    const byLand = (el.table.clientHeight - 142) / 2.8;
+    const base = land
+      ? Math.round(Math.max(40, Math.min(94, W / 4.7, byLand) - shrink))
+      : Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure)));
     el.table.style.setProperty('--card-w', base + 'px');
 
     const fit = (container, count, avail, cw, maxStep) => {
@@ -319,6 +333,13 @@
       h.style.maxWidth = n > 1 ? Math.floor(avail + 10) + 'px' : '';
       fit(h.querySelector('.bj-cards'), hand.cards.length, avail, cw, n === 1 ? 0.6 : 0.34);
     });
+
+    // לרוחב השולחן בגובה קבוע ו-overflow: hidden — אם התוכן עדיין גבוה
+    // ממנו (פיצול לכמה ידיים, כותרות ארוכות), מקטינים את הקלף לפי העודף
+    if (land && shrink < 40) {
+      const over = el.table.scrollHeight - el.table.clientHeight;
+      if (over > 1) layout(shrink + Math.ceil(over / 2.8) + 1);
+    }
   }
 
   /* --------------------------------------------------------------------- */
@@ -1140,7 +1161,7 @@
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 120);
+    resizeTimer = setTimeout(() => layout(), 120);
   });
 
   window.addEventListener('pagehide', saveGame);

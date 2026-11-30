@@ -483,63 +483,83 @@ body {
  * מרוחבו, כך שרוחב הלוח לא יכול לעבור את 7 × (גובה פנוי / 1.4).
  */
 @media (orientation: landscape) and (max-height: 560px) {
+  /*
+   * השולחן תופס את כל הגובה ואת רוב הרוחב; לידו עמודה צרה עם הסרגל,
+   * הקושי, המצב והכפתורים. בגובה 390 אין מקום לשורות מעל ומתחת לשולחן —
+   * כל שורה כזו הייתה באה על חשבון מניפת הקלפים.
+   */
   .app {
-    max-width: none;
-    gap: 6px;
-    /* השוליים העליונים והתחתונים מצטמצמים — הם היו שלושת הפיקסלים
-       האחרונים שהחזיקו את הדף בגלילה */
-    padding-top: 6px;
-    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+    --side-w: clamp(214px, 30vw, 290px);
+    /* min ולא height: ערימה ארוכה במיוחד בסוף משחק עדיין יכולה לגלוש,
+       ועדיף גלילה קלה מאשר קלפים חתוכים */
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side-w);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    row-gap: 8px;
   }
+  .sol-board      { grid-area: 1 / 1 / 6 / 2; }
+  .topbar         { grid-area: 1 / 2; }
+  .difficulty-row { grid-area: 2 / 2; }
+  .statusbar      { grid-area: 3 / 2; }
+  .sol-actions    { grid-area: 5 / 2; }
+  .footer { display: none; }
+
+  /* הסרגל בעמודה צרה: הלוגו בשורה אחת, הכפתורים בשורה מתחתיו */
+  .topbar { flex-wrap: wrap; row-gap: 6px; }
+  .topbar .logo { flex: 1 0 100%; }
+  .topbar-actions { flex: 1 0 100%; justify-content: space-between; }
 
   .sol-board {
     gap: 6px;
-    padding: 8px;
-    /*
-     * חשבון הגובה: על המסך צריכים להיכנס שורת ערימות הסיום (גובה קלף),
-     * עמודות המשחק (גובה קלף ועוד כמה היסטים), וסביבם הסרגל, סרגל המצב
-     * והכפתורים. בגובה 390 זה משאיר ללוח כ-240, כלומר
-     *
-     *     2 × 1.4·רוחב_קלף  +  5 × 0.22·רוחב_קלף  ≤  222
-     *
-     * ומכאן רוחב קלף של כ-11.5vh. הניסיון הראשון נתן 30vh, הקאפ יצא רחב
-     * מהמסך ולכן פשוט לא נכנס לתוקף — הקלף נשאר 106 והעמודה 567
-     */
-    max-width: min(100%, calc(11.5vh * 7 + 52px));
-    /*
-     * width מפורש הכרחי: הלוח הוא פריט ב-flex column, ו-margin אוטומטי
-     * מבטל את המתיחה לרוחב מלא — הלוח התכווץ ל-64 פיקסלים והקלפים ל-2
-     */
-    width: 100%;
-    margin-inline: auto;
+    padding: 8px 8px 6px;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    border-radius: 16px;
+    align-content: start;
+    /* הרייל מצויר פנימה — ליד שולי המסך רייל חיצוני היה נחתך */
+    box-shadow:
+      inset 0 0 0 4px var(--rail),
+      inset 0 0 0 5px rgba(255, 255, 255, .12),
+      inset 0 0 50px rgba(0, 0, 0, .42),
+      0 12px 30px -12px rgba(0, 0, 0, .5);
   }
+  .sol-row { --col-gap: 5px; }
 
-  /*
-   * חשבון הגובה שנמדד בפועל: שורת הקושי לבדה תפסה 72 פיקסלים. לא בגלל
-   * גלישה של הגלולות אלא מפני שהיא block, ושני ילדיה — הגלולות וכפתור
-   * "משחק חדש" — יושבים זה מתחת לזה. בשורה אחת היא יורדת לכ-36
-   */
-  .difficulty-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .difficulty-row .pills {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .difficulty-row .pills::-webkit-scrollbar { display: none; }
-  .pill { min-height: 28px; padding: 0 11px; font-size: .72rem; white-space: nowrap; }
-  .btn-new { min-height: 34px; padding: 0 12px; font-size: .8rem; flex: 0 0 auto; }
+  /* קושי: גלולות בשורה מלאה, ו"חלוקה חדשה" כפתור רחב מתחתן */
+  .difficulty-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .difficulty-row .pills { display: grid; grid-template-columns: repeat(4, 1fr); min-width: 0; }
+  .pill { min-height: 30px; padding: 0 4px; font-size: .72rem; white-space: nowrap; }
+  .btn-new { width: 100%; min-height: 36px; padding: 0 12px; font-size: .82rem; flex: none; }
+  .btn-new-text { display: inline; }
 
-  .statusbar { padding: 3px 8px; }
-  .stat-label { display: none; }
-  .stat-value { font-size: .95rem; }
+  /* מצב: שתיים על שתיים, עם תוויות — יש לזה מקום בעמודה */
+  .statusbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-rows: auto auto;
+    row-gap: 4px;
+    padding: 6px 8px;
+  }
+  .statusbar .stat:nth-of-type(1) { grid-area: 1 / 1; }
+  .statusbar .stat:nth-of-type(2) { grid-area: 1 / 2; }
+  .statusbar .stat:nth-of-type(3) { grid-area: 2 / 1; }
+  .statusbar .stat:nth-of-type(4) { grid-area: 2 / 2; }
+  .statusbar .stat-pause { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+  .stat-label { display: block; }
+
+  .sol-actions { gap: 5px; }
+  .sol-actions .tool { min-height: 46px; gap: 2px; }
+  .sol-actions .tool span { display: block; font-size: .58rem; }
+}
+
+/* iPhone SE לרוחב: העמודה צרה מכדי לתוויות בכלים */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) {
   .sol-actions .tool span { display: none; }
-  .sol-actions .tool { min-height: 36px; }
-  .footer { display: none; }
+  .sol-actions .tool { min-height: 40px; }
+  .topbar-actions .icon-btn { width: 34px; height: 34px; }
 }
 
 /* --------------------------- גרירה בעכבר -------------------------------- */

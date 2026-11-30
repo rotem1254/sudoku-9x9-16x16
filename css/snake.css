@@ -163,3 +163,55 @@
 .help-body ul { margin: 0 0 9px; padding-inline-start: 18px; }
 .help-body li { margin-bottom: 3px; }
 .help-body b { color: var(--text); }
+
+/* ------------------------------ טלפון לרוחב ------------------------------ */
+/*
+ * שני טורים: הלוח בגובה המסך המלא בצד אחד, ובצד השני (ימין, ב-RTL) עמודה
+ * צרה — סרגל עליון, מונים, לוח החצים (כשהוא פעיל) וקישור משחק חדש. לוח
+ * החצים בצד הוא בדיוק המקום של האגודל כשמחזיקים טלפון לרוחב.
+ * רוחב העמודה (--sn-side) נקרא גם ב-JS, כדי לחשב כמה מקום נשאר ללוח.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app {
+    --sn-side: 214px;
+    display: grid;
+    /* העמודה לא מתמתחת לכל הרוחב — הלוח והעמודה יחד, ממורכזים */
+    grid-template-columns: minmax(var(--sn-side), 330px) auto;
+    justify-content: center;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "top   field"
+      "stats field"
+      "pad   field"
+      "foot  field";
+    column-gap: 18px;
+    row-gap: 8px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .topbar { grid-area: top; flex-wrap: wrap; row-gap: 6px; }
+  .statusbar { grid-area: stats; }
+  .sn-stage { display: contents; }
+  .sn-field { grid-area: field; align-self: center; padding: 6px; border-radius: 18px; }
+  .sn-field canvas { border-radius: 12px; }
+  .sn-overlay { margin: 6px; gap: 10px; padding: 10px; border-radius: 12px; }
+  .sn-overlay-title { font-size: 1.6rem; -webkit-text-stroke-width: 5px; }
+  .sn-speed { min-width: 56px; padding: 6px 10px; font-size: .8rem; }
+
+  .sn-pad {
+    grid-area: pad;
+    align-self: center;
+    grid-template-columns: repeat(3, 58px);
+    grid-template-rows: repeat(2, 50px);
+    gap: 7px;
+  }
+  .sn-key svg { width: 24px; height: 24px; }
+
+  .footer { grid-area: foot; justify-content: flex-start; }
+}
+
+/* מסך נמוך במיוחד (SE לרוחב): החצים מעט קטנים יותר */
+@media (orientation: landscape) and (max-height: 400px) {
+  .sn-pad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 44px); gap: 6px; }
+}

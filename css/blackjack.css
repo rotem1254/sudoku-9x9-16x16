@@ -648,3 +648,99 @@
   .bj-docks { width: min(100%, 600px); justify-self: center; margin: 0 auto; }
   .bj-advice { font-size: .9rem; }
 }
+
+/* ============================ טלפון לרוחב ============================ */
+/*
+ * לרוחב השולחן הוא העיקר: הוא תופס את כל הגובה בצד אחד, ועמודה צרה בצד
+ * השני מחזיקה את הסרגל, את ה-HUD ואת הפקדים — כמו אפליקציות קזינו
+ * בטלפון מסובב. ב-RTL העמודה הראשונה היא הימנית, ושם — מתחת לאגודל של
+ * רוב השחקנים — יושבים הכפתורים.
+ *
+ * .bj-stage הופך ל-display: contents, כך שהשולחן ואזור הפקדים נכנסים
+ * ישירות לרשת של .app ויכולים לשבת בטורים שונים.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .bj-page .app {
+    display: grid;
+    grid-template-columns: clamp(268px, 36vw, 340px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "top   table"
+      "hud   table"
+      "docks table";
+    column-gap: 12px;
+    row-gap: 8px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .bj-page .topbar { grid-area: top; }
+  .bj-page .bj-hud { grid-area: hud; gap: 6px; grid-template-columns: 1.2fr 1fr 1fr; }
+  .bj-page .bj-stage { display: contents; }
+  .bj-page .footer { display: none; }
+
+  .bj-hud-item { padding: 5px 8px; gap: 6px; border-radius: 12px; }
+  .bj-hud-chip { width: 20px; height: 20px; }
+  .bj-hud-label { font-size: .58rem; }
+  .bj-hud-value { font-size: .9rem; }
+  .bj-level-btn svg { width: 13px; height: 13px; }
+
+  /* ---- שולחן: כל הגובה ---- */
+  .bj-table {
+    grid-area: table;
+    min-height: 0;
+    height: 100%;
+    padding: 0 18px 18px;
+    grid-template-rows: auto auto minmax(20px, 1fr) auto;
+    border-radius: 18px 18px 50% 50% / 18px 18px 20% 20%;
+  }
+  .bj-rail-top { height: 34px; }
+  .bj-tray { height: 28px; }
+  .bj-tray .chip-stack { --chip-size: 15px; }
+  .bj-shoe { width: 52px; height: 30px; }
+  .bj-discard { width: 36px; height: 30px; }
+  .bj-dealer { padding-top: 0; }
+  .bj-zone { gap: 4px; }
+  .bj-zone-head { min-height: 20px; }
+  .bj-print { width: min(100%, 380px); max-height: 64px; margin: -4px 0; }
+  .bj-print-sub, .bj-print-ins, .bj-print-band, .bj-print-band-in { display: none; }
+  .bj-spot { width: 100px; height: 100px; margin-top: 0; gap: 3px; }
+  .bj-spot-stack { min-height: 30px; }
+  .bj-spot-stack .chip-stack { --chip-size: 38px; }
+  .bj-spot-amount { font-size: .7rem; }
+  .bj-banner { font-size: .95rem; padding: 7px 16px; }
+
+  /* ---- עמודת הפקדים ---- */
+  .bj-docks {
+    grid-area: docks;
+    min-height: 0;
+    width: auto;
+    margin: 0;
+    align-content: end;
+    gap: 8px;
+  }
+  .bj-dock { gap: 8px; }
+  .bj-advice { font-size: .74rem; line-height: 1.3; margin: 0; }
+  .bj-wait { min-height: 40px; font-size: .82rem; }
+  .bj-prompt { font-size: .82rem; }
+
+  .bj-rack { gap: 6px; padding: 7px 6px 9px; border-radius: 15px; flex-wrap: nowrap; }
+  .bj-rack .chip { --chip-size: clamp(38px, 5.6vw, 46px); }
+  .bj-btn { min-height: 42px; font-size: .86rem; border-radius: 12px; }
+  .bj-row .bj-deal { font-size: .92rem; }
+
+  .bj-actions-sub, .bj-actions-main { gap: 6px; }
+  .bj-act { min-height: 38px; font-size: .74rem; gap: 4px; border-radius: 12px; padding: 2px 4px; }
+  .bj-act svg { width: 16px; height: 16px; }
+  .bj-actions-main .bj-act { min-height: 50px; font-size: .98rem; border-radius: 14px; }
+  .bj-actions-main .bj-act svg { width: 19px; height: 19px; }
+  .bj-act.is-advised::after { top: -8px; font-size: .56rem; }
+}
+
+/* טלפון נמוך במיוחד לרוחב (iPhone SE): פריטי ה-HUD בלי תוויות משנה */
+@media (orientation: landscape) and (max-height: 400px) {
+  .bj-page .app { row-gap: 6px; }
+  .bj-rack .chip { --chip-size: 38px; }
+  .bj-act { min-height: 34px; }
+  .bj-actions-main .bj-act { min-height: 46px; }
+}
