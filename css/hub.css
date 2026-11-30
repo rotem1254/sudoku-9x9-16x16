@@ -477,16 +477,10 @@
 }
 
 .mini-chess { position: relative; width: 56px; height: 46px; }
-.mc4 {
-  position: absolute;
-  top: 2px;
-  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
-  font-size: 2.3rem;
-  font-style: normal;
-  line-height: 1;
-}
-.mc4-k { left: 0; color: #fff; -webkit-text-stroke: 1.3px #1b1b1b; paint-order: stroke fill; }
-.mc4-n { right: 0; top: 6px; color: #1f1f1f; text-shadow: 0 0 2px rgba(255, 255, 255, .5); }
+.mc4 { position: absolute; top: 2px; width: 34px; height: 34px; }
+.mc4 .cp { width: 100%; height: 100%; stroke: none; }
+.mc4-k { left: 0; top: 4px; }
+.mc4-n { right: 0; top: 10px; }
 
 /* --- בלאקג'ק: אס ומלך על לבד ירוק-טורקיז --- */
 .game-art-blackjack {
@@ -671,4 +665,23 @@
 :root[data-theme="dark"] .game-art { filter: saturate(.95) brightness(.93); }
 :root[data-theme="dark"] .game-card:hover {
   box-shadow: var(--highlight), 0 22px 44px -16px rgba(0, 0, 0, .8), 0 0 0 1px rgba(125, 138, 255, .2);
+}
+
+/* ------------------------------ טלפון לרוחב ------------------------------ */
+/* הכותרת מצטמצמת לשורה קצרה, והאריחים — ארבעה בשורה, נמוכים יותר — כבר
+   בגלילה הראשונה. האריח המוצג תופס שני טורים ושורה אחת בלבד */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app:has(.hub-grid) { max-width: 1040px; }
+  .hub-hero { padding-top: 4px; }
+  .hub-kicker { display: none; }
+  .hub-title { font-size: 1.6rem; margin-bottom: 2px; }
+  .hub-intro { font-size: .8rem; max-width: none; }
+  .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .game-art { aspect-ratio: auto; height: 108px; --art-scale: 1.4; }
+  .game-card.is-featured { grid-row: auto; }
+  .game-card.is-featured .game-art { aspect-ratio: auto; height: 108px; flex: none; min-height: 0; --art-scale: 1.6; }
+  .game-card.is-featured .game-title { font-size: 1.1rem; }
+  .game-card.is-featured .game-desc { -webkit-line-clamp: 2; font-size: .76rem; }
+  .game-tags .tag:not([id]) { display: none; }
+  .game-card.is-featured .game-tags .tag:not([id]) { display: none; }
 }

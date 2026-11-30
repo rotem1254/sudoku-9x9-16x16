@@ -665,3 +665,78 @@
   .pk-myplate.is-turn { animation: none; box-shadow: 0 0 0 2px var(--gold); }
   .pk-puck, .pk-seat-cards { transition: none; }
 }
+
+/* ============================ טלפון לרוחב ============================ */
+/*
+ * השולחן האובלי תופס את כל הגובה בצד אחד; היד שלך (שני הקלפים והלוחית)
+ * יושבת על המסילה התחתונה שלו, בדיוק כמו לאורך. בעמודה הצרה בצד השני —
+ * הסרגל, פרטי היד והכפתורים, מתחת לאגודל. גיליון ההעלאה נפתח מעל
+ * הכפתורים, ובעמודה יש לו מקום.
+ *
+ * .pk-stage הופך ל-display: contents כדי שהשולחן והפעולות ייכנסו
+ * ישירות לרשת של .app, כל אחד בטור שלו.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app:has(> .pk-stage) {
+    display: grid;
+    grid-template-columns: clamp(256px, 34vw, 330px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    row-gap: 8px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app:has(> .pk-stage) > .topbar { grid-column: 1; grid-row: 1; }
+  .app:has(> .pk-stage) > .footer { display: none; }
+  .pk-stage { display: contents; }
+
+  .pk-info { grid-column: 1; grid-row: 2; flex-wrap: wrap; row-gap: 4px; font-size: .7rem; }
+
+  /* השולחן משאיר בתחתית מקום לחצי מהקלפים שלך, שנחים על המסילה */
+  .pk-table {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    height: calc(100% - var(--land-me, 44px));
+    margin: 0;
+  }
+  .pk-me {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: end;
+    margin-top: 0;
+    min-height: 0;
+  }
+  .pk-actions {
+    grid-column: 1;
+    grid-row: 4;
+    margin-top: 0;
+    gap: 6px;
+  }
+  .pk-status { font-size: .72rem; }
+  .pk-buttons { gap: 6px; }
+  .pk-btn { min-height: 48px; font-size: .86rem; border-radius: 14px; gap: 4px; padding: 0 6px; }
+  .pk-btn svg { width: 16px; height: 16px; }
+  .pk-next .btn { min-height: 48px; }
+
+  /* גיליון ההעלאה: מעל הכפתורים, ברוחב העמודה */
+  .pk-sheet { bottom: calc(100% + 6px); padding: 10px; gap: 8px; border-radius: 16px; }
+  .pk-pre { min-height: 32px; font-size: .68rem; }
+  .pk-step { width: 38px; height: 38px; }
+  .pk-amount { font-size: 1.3rem; min-width: 90px; }
+  .pk-slider input { height: 24px; }
+  .pk-sheet-actions .btn { min-height: 42px; }
+
+  .pk-myplate { max-width: 200px; }
+  .pk-status { display: block; }
+
+  /* מושבי היריבים קטנים מעט — השולחן נמוך מבמחשב (תואם ל-av ב-JS) */
+  .pk-table.is-land { --av: 44px; --seat-w: 28px; --rail-w: 11px; }
+  .pk-table.is-land .pk-name { font-size: .62rem; }
+  .pk-table.is-land .pk-stack { font-size: .74rem; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .pk-btn { min-height: 44px; }
+  .pk-status { display: none; }
+}

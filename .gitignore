@@ -17,3 +17,6 @@ Desktop.ini
 npm-debug.log*
 
 .vercel
+
+# צילומי מסך זמניים מבדיקות
+/*.png

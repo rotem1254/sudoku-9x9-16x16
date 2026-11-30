@@ -97,6 +97,7 @@
     5: [[27, 78], [34, 32], [50, 28], [66, 32], [73, 78]],
   };
   const CENTER = [50, 47];
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
 
   /* --------------------------------------------------------------------- */
   /* אחסון                                                                  */
@@ -337,7 +338,9 @@
     const n = state.game.players.length - 1;
     if (shape() === 'tall') return (BETS_TALL[n] || BETS_TALL[3])[i - 1];
     const [x, y] = seatXY(i);
-    const t = 0.42;
+    // בשולחן נמוך (טלפון לרוחב) ההימור של המושב העליון נדחף עמוק יותר
+    // פנימה — אחרת הוא נוגע בלוחית של השחקן
+    const t = LANDSCAPE.matches && y < 35 ? 0.58 : 0.42;
     return [x + (CENTER[0] - x) * t, y + (CENTER[1] - y) * t];
   }
 
@@ -410,17 +413,29 @@
   function layout() {
     const g = state.game;
     if (!g) return;
+    /* טלפון לרוחב (אותו תנאי כמו ב-CSS): השולחן בגובה המסך כולו, והקלפים
+       שלך נחים על המסילה התחתונה. הגובה הוא המגבלה — לא הרוחב */
+    const land = LANDSCAPE.matches;
+    let myW = 0;
+    if (land) {
+      myW = Math.round(Math.max(54, Math.min(76, window.innerHeight * 0.17)));
+      // השולחן משאיר מתחתיו מקום לכ-60% מגובה הקלפים שלך
+      el.table.style.setProperty('--land-me', Math.round(myW * 0.62) + 'px');
+    } else {
+      el.table.style.removeProperty('--land-me');
+    }
     const W = el.table.clientWidth;
     const Ht = el.table.clientHeight;
     el.table.dataset.shape = W / Math.max(1, Ht) > 1.5 ? 'wide' : 'tall';
+    el.table.classList.toggle('is-land', land);
     const wide = shape() === 'wide';
-    const board = Math.round(Math.max(44, Math.min(wide ? 78 : 56, (W - (wide ? 200 : 40)) / 5.5)));
+    const board = Math.round(Math.max(land ? 38 : 44, Math.min(wide ? 78 : 56, (W - (wide ? 200 : 40)) / 5.5, land ? Ht / 5.2 : 999)));
     el.table.style.setProperty('--board-w', board + 'px');
-    const myW = Math.round(Math.max(62, Math.min(wide ? 92 : 78, W / 4.6)));
+    if (!land) myW = Math.round(Math.max(62, Math.min(wide ? 92 : 78, W / 4.6)));
     el.me.style.setProperty('--my-w', myW + 'px');
 
-    const av = wide ? 56 : 44;
-    const seatW = wide ? 34 : 26;
+    const av = land ? 44 : wide ? 56 : 44;
+    const seatW = land ? 28 : wide ? 34 : 26;
     const showW = seatW * 1.45;
     const [cx, cy] = CENTER;
 

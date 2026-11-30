@@ -16,6 +16,7 @@
 
   const Chess = window.Chess;
   const AI = window.ChessAI;
+  const Pieces = window.ChessPieces;
   const H = window.Haptics;
 
   const $ = (s) => document.querySelector(s);
@@ -25,9 +26,6 @@
   const STATS_KEY = 'chess.v1.stats';
 
   const FILES = 'abcdefgh';
-  /* תמיד התווים המלאים; U+FE0E מבקש גרסת טקסט ולא אמוג'י */
-  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-  const VS = '︎';
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
   const LEVEL_NAMES = { 1: 'מתחיל', 2: 'קל', 3: 'בינוני', 4: 'קשה' };
@@ -193,7 +191,7 @@
   function pieceSpan(piece) {
     const s = document.createElement('span');
     s.className = 'ch-pc ' + Chess.colorOf(piece);
-    s.textContent = GLYPH[Chess.typeOf(piece)] + VS;
+    s.innerHTML = Pieces.svg(Chess.colorOf(piece), Chess.typeOf(piece));
     return s;
   }
 
@@ -208,7 +206,23 @@
   /* מידות                                                                  */
   /* --------------------------------------------------------------------- */
 
+  /* אותו תנאי כמו ב-theme.css ו-chess.css */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+
   function resize() {
+    if (LANDSCAPE.matches) {
+      // לרוחב: הלוח בטור משלו לכל הגובה, וכל השאר בעמודה שלצידו
+      // (ראו chess.css). פחות מסגרת העץ (2 × 6px)
+      const app = el.stage.closest('.app');
+      const cs = getComputedStyle(app);
+      const side = parseFloat(cs.getPropertyValue('--ch-side')) || 236;
+      const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const availW = inner - side - (parseFloat(cs.columnGap) || 18) - 12;
+      const availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
+      const sq = Math.max(28, Math.min(72, Math.floor(Math.min(availW, availH) / 8)));
+      el.stage.style.setProperty('--sq', sq + 'px');
+      return;
+    }
     // פחות מסגרת העץ סביב הלוח (2 × 7px)
     const availW = (el.stage.clientWidth || 360) - 14;
     const top = el.board.getBoundingClientRect().top + window.scrollY;
@@ -335,7 +349,7 @@
       let html = '';
       ['q', 'r', 'b', 'n', 'p'].forEach((t) => {
         const miss = Math.max(0, START_COUNT[t] - (count[victim][t] || 0));
-        for (let i = 0; i < miss; i++) html += GLYPH[t] + VS;
+        for (let i = 0; i < miss; i++) html += '<span class="cap">' + Pieces.svg(victim, t) + '</span>';
       });
       const adv = by === 'w' ? material : -material;
       if (adv > 0) html += '<span class="adv">+' + adv + '</span>';

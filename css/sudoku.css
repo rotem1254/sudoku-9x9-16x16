@@ -632,34 +632,77 @@
  *      מתייחס לסוף הרשת המפורשת שאינה קיימת. לכן השורות ממוספרות ידנית
  */
 @media (orientation: landscape) and (max-height: 560px) {
+  /*
+   * הלוח תופס את כל גובה המסך בצד אחד (ב-RTL — ימין, ליד האגודל הימני),
+   * וכל השאר בעמודה לידו: סרגל, לשוניות, קושי, מצב, מספרים וכלים.
+   * המספרים מקבלים את כל הגובה שנשאר (1fr) — הם מה שלוחצים הכי הרבה.
+   */
   .app {
+    --board-side: min(calc(var(--land-h) - 4px), 52vw);
     max-width: none;
+    height: 100dvh;
     display: grid;
-    /* עמודה ללוח, עמודה לכל השאר */
-    grid-template-columns: min(56vh, 44%) 1fr;
-    /* סרגל, לשוניות, קושי, מצב, מספרים, כלים */
-    grid-template-rows: auto auto auto auto 1fr auto;
-    column-gap: 12px;
-    row-gap: 5px;
-    align-content: start;
-    padding-top: 6px;
+    grid-template-columns: var(--board-side) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    column-gap: 16px;
+    row-gap: 6px;
+    align-content: stretch;
+    overflow: hidden;
   }
 
-  .topbar      { grid-area: 1 / 1 / 2 / 3; }
-  .board-area  { grid-area: 2 / 1 / 7 / 2; align-self: start; }
-  .tabs        { grid-area: 2 / 2; }
+  .board-area     { grid-area: 1 / 1 / 7 / 2; align-self: center; margin: 0; width: var(--board-side); }
+  .topbar         { grid-area: 1 / 2; }
+  .tabs           { grid-area: 2 / 2; }
   .difficulty-row { grid-area: 3 / 2; }
-  .statusbar   { grid-area: 4 / 2; }
-  .numpad-wrap { grid-area: 5 / 2; align-self: start; }
-  .tools       { grid-area: 6 / 2; }
+  .statusbar      { grid-area: 4 / 2; }
+  .numpad-wrap    { grid-area: 5 / 2; min-height: 0; display: flex; }
+  .tools          { grid-area: 6 / 2; }
 
   .zoom-bar, .footer { display: none; }
 
-  /* דחיסה: בגובה 390 פיקסלים כל שורה נחשבת */
-  .tab { min-height: 32px; font-size: .78rem; }
-  .pill { min-height: 28px; font-size: .72rem; }
-  .statusbar { padding: 3px 8px; }
-  .stat-label { display: none; }
-  .tools .tool { min-height: 38px; }
-  .tools .tool span { display: none; }
+  /* דחיסה: בגובה ~375 פיקסלים כל שורה נחשבת */
+  .tab { min-height: 34px; padding: 4px 8px; }
+  .tab-title { font-size: .86rem; }
+  .tab-sub { display: none; }
+  .pill { min-height: 30px; font-size: .74rem; }
+  .btn-new { min-height: 32px; width: auto; flex: 0 0 auto; padding: 0 12px; font-size: .78rem; }
+  .btn-new-text { display: inline; }
+  .stat-label { display: block; font-size: .56rem; }
+  .stat-value { font-size: .9rem; }
+  .stat-pause { width: 30px; height: 30px; }
+
+  /* המספרים ממלאים את הגובה שנשאר — שתי שורות, כל מקש גבוה ונוח */
+  .numpad,
+  .numpad[data-count="16"] {
+    flex: 1;
+    grid-template-columns: repeat(5, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .numpad[data-count="16"] { grid-template-columns: repeat(8, 1fr); }
+  .num,
+  .numpad[data-count="16"] .num { min-height: 0; height: 100%; font-size: clamp(1.05rem, 7.5vh, 1.6rem); padding-bottom: 6px; }
+  .numpad[data-count="16"] .num { font-size: clamp(.9rem, 6vh, 1.25rem); }
+
+  .tools { gap: 5px; }
+  .tools .tool { min-height: 36px; gap: 0; }
+  .tools .tool span:not(.tool-badge) { display: none; }
+  .tools .tool svg { width: 19px; height: 19px; }
+}
+
+/* טלפון קטן לרוחב (iPhone SE): העמודה צרה — "משחק חדש" נשאר אייקון,
+   כדי ששורת הקושי לא תישבר לשתיים */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) {
+  .btn-new { width: 34px; padding: 0; flex: 0 0 34px; }
+  .btn-new-text { display: none; }
+  .pill { font-size: .7rem; padding-inline: 4px; }
+  .logo { font-size: 1rem; }
+  .topbar-actions { gap: 4px; }
+  .icon-btn { width: 33px; height: 33px; }
+}
+
+/* מסך רוחבי רחב (טלפונים גדולים): מספיק מקום לתוויות הכלים */
+@media (orientation: landscape) and (max-height: 560px) and (min-height: 420px) {
+  .tools .tool { min-height: 44px; gap: 2px; }
+  .tools .tool span:not(.tool-badge) { display: block; font-size: .6rem; }
 }

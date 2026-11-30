@@ -359,28 +359,84 @@
  * בסיבוב לרוחב הגובה נגמר: לוח 8×8 ומגש מתחתיו לא נכנסים אחד מעל השני.
  * לכן הם עוברים לשבת זה לצד זה, והמגש נערם אנכית
  */
+/* ------------------------------ טלפון לרוחב ------------------------------ */
+/*
+ * שלושה טורים: מחוונים (כותרת, ניקוד, משחק חדש) בצד אחד, הלוח בכל הגובה
+ * באמצע, והמגש — שלוש משבצות זו מעל זו — בצד השני, ליד האגודל. הקומבו
+ * צף מעל הלוח במקום לדחוף אותו למטה.
+ */
 @media (orientation: landscape) and (max-height: 560px) {
-  .app { max-width: none; }
-
-  .bb-stage {
-    flex-direction: row;
-    align-items: flex-start;
+  .app {
+    display: grid;
+    grid-template-columns: minmax(150px, 230px) auto minmax(96px, 190px);
+    grid-template-rows: auto auto 1fr auto;
     justify-content: center;
-    gap: 14px;
+    column-gap: clamp(10px, 3.4vw - 10px, 36px);
+    row-gap: 10px;
+    height: 100dvh;
+    min-height: 0;
   }
-  .board { max-width: min(58vh, 420px); }
+  .app > .topbar { grid-column: 1; grid-row: 1; flex-wrap: wrap; row-gap: 8px; }
+  .app > .statusbar { grid-column: 1; grid-row: 2; }
+  .app > .footer { grid-column: 1; grid-row: 4; }
+
+  .bb-stage { grid-column: 2; grid-row: 1 / -1; justify-content: center; }
+  .board { width: calc(var(--land-h) - 8px); max-width: none; --gap: 3px; }
+
+  .combo {
+    position: absolute;
+    top: 6px;
+    inset-inline: 0;
+    width: max-content;
+    margin-inline: auto;
+    z-index: 4;
+  }
 
   .tray-wrap {
-    position: absolute;
-    inset-inline-end: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: min(200px, 30vw);
-  }
-  .tray {
-    grid-template-columns: 1fr;
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: stretch;
+    justify-content: center;
     gap: 6px;
     min-height: 0;
   }
-  .slot { padding: 6px 4px; }
+  .tray {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 9px;
+    height: calc(var(--land-h) - 30px);
+    min-height: 0;
+    max-width: none;
+  }
+  .slot { padding: 4px; min-height: 0; }
+  .tray-hint { font-size: .68rem; text-align: center; }
+
+  .statusbar { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 14px; }
+  .stat { flex-direction: row; justify-content: space-between; align-items: baseline; padding: 8px 0; }
+  .stat + .stat { border-top: 1px solid var(--line); }
+  .stat-label { font-size: .74rem; }
+  .stat-value { font-size: 1.15rem; }
+  .stat:first-child .stat-value { font-size: 1.55rem; }
+
+  .app > .footer { flex-direction: column; align-items: stretch; gap: 6px; }
+  .app > .footer .footer-sep { display: none; }
+  .app > .footer #footerInfo { order: -1; text-align: center; }
+  .app > .footer .link-btn {
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: var(--highlight), 0 3px 0 var(--edge), var(--shadow-sm);
+    color: var(--text);
+    font-size: .86rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .app > .footer .link-btn:active { transform: translateY(2px); box-shadow: var(--highlight), 0 1px 0 var(--edge); }
+
+}
+/* טלפון קטן לרוחב (SE): הטורים הצדדיים צרים — כפתורי הסרגל קטנים מעט */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) {
+  .topbar-actions { gap: 4px; }
+  .icon-btn { width: 34px; height: 34px; }
 }

@@ -279,13 +279,28 @@
   const G = { u: 24, W: 0, H: 0, x0: 0, trayX: 0, ft: 0, fb: 0, mid: 0, c: 0 };
   const WU = 14.9, HU = 12.94;
 
+  /* אותו תנאי כמו ב-theme.css ו-backgammon.css */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+
   function measure() {
-    const availW = Math.min(el.stage.clientWidth || 360, 820);
-    const top = el.board.getBoundingClientRect().top + window.scrollY;
-    // מתחת ללוח: שחקן, מד, שורת מצב, כפתורים, רישום ופוטר
-    const below = 232 + (state.prefs.meter ? 22 : 0);
-    const availH = window.innerHeight - top - below;
-    let u = Math.min(availW / WU, Math.max(availH, 250) / HU, 50);
+    let u;
+    if (LANDSCAPE.matches) {
+      // לרוחב: הלוח בטור משלו לכל הגובה, וכל השאר בעמודה שלצידו
+      const app = el.stage.closest('.app');
+      const cs = getComputedStyle(app);
+      const side = parseFloat(cs.getPropertyValue('--bg-side')) || 240;
+      const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const availW = inner - side - (parseFloat(cs.columnGap) || 18);
+      const availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      u = Math.min(availW / WU, availH / HU, 50);
+    } else {
+      const availW = Math.min(el.stage.clientWidth || 360, 820);
+      const top = el.board.getBoundingClientRect().top + window.scrollY;
+      // מתחת ללוח: שחקן, מד, שורת מצב, כפתורים, רישום ופוטר
+      const below = 232 + (state.prefs.meter ? 22 : 0);
+      const availH = window.innerHeight - top - below;
+      u = Math.min(availW / WU, Math.max(availH, 250) / HU, 50);
+    }
     u = Math.max(17, Math.floor(u * 4) / 4);
     G.u = u;
     G.W = Math.round(u * WU);

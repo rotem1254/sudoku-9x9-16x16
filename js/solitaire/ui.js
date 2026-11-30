@@ -277,7 +277,10 @@
     // כמה גובה נשאר לעמודות: מה שיש מתחת לראש הטבלאו ועד תחתית החלון,
     // פחות מקום לכפתורי הפעולה ולפוטר
     const top = el.tableau.getBoundingClientRect().top;
-    const reserved = el.actions.offsetHeight + 34;
+    // בטלפון לרוחב הכפתורים יושבים *לצד* השולחן ולא מתחתיו — אז שומרים
+    // רק את שולי הלבד התחתונים, וכל השאר הולך למניפת הקלפים
+    const actionsBelow = el.actions.getBoundingClientRect().top >= top;
+    const reserved = actionsBelow ? el.actions.offsetHeight + 34 : 22;
     const availablePx = Math.max(120, window.innerHeight - top - reserved);
     const availableCqw = (availablePx / colW) * 100;
 

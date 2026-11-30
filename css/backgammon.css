@@ -604,3 +604,66 @@
   .bg-pt.is-target::after { animation: none; }
   .bg-cube.is-offer { animation: none; }
 }
+
+/* ------------------------------ טלפון לרוחב ------------------------------ */
+/*
+ * הלוח (כמעט ריבועי) בגובה המסך המלא, ולצידו עמודה צרה שמסודרת כמו
+ * השולחן: היריב למעלה, את/ה למטה, וביניהם מצב, כפתור ההטלה הגדול
+ * ושורת הכלים. .bg-stage נפתח (display: contents) כדי שכל ילד שלו יישב
+ * ישירות ברשת. --bg-side נקרא גם ב-JS (measure) כדי לחשב את גודל הלוח.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app {
+    --bg-side: 240px;
+    display: grid;
+    grid-template-columns: minmax(var(--bg-side), 330px) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas:
+      "top     board"
+      "ptop    board"
+      "meter   board"
+      "status  board"
+      "actions board"
+      "log     board"
+      "pbot    board"
+      "foot    board";
+    justify-content: center;
+    column-gap: 18px;
+    row-gap: 7px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .topbar { grid-area: top; flex-wrap: wrap; row-gap: 6px; }
+  .bg-stage { display: contents; }
+  .bg-board { grid-area: board; align-self: center; }
+
+  .bg-player {
+    max-width: none;
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: var(--highlight), var(--shadow-sm);
+    font-size: .82rem;
+  }
+  #playerTop { grid-area: ptop; }
+  #playerBottom { grid-area: pbot; }
+  .bg-meter { grid-area: meter; max-width: none; }
+  .bg-status { grid-area: status; align-self: center; font-size: .86rem; }
+  .bg-log { grid-area: log; max-width: none; }
+
+  /* כפתור ההטלה לכל הרוחב, וארבעת הכלים בשורה מתחתיו */
+  .bg-actions {
+    grid-area: actions;
+    max-width: none;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .bg-main { grid-column: 1 / -1; grid-row: 1; min-height: 48px; }
+  .bg-actions .tool { grid-row: 2; min-height: 38px; }
+  .bg-actions .tool span:not(.tool-badge) { display: none; }
+
+  .footer { grid-area: foot; }
+}

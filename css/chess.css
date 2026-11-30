@@ -84,13 +84,13 @@
   margin-inline-start: auto;
   display: flex;
   align-items: center;
-  gap: 0;
-  font-size: calc(var(--sq) * .42);
   line-height: 1;
   color: var(--muted);
-  letter-spacing: -.12em;
-  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
 }
+/* כלים שנלקחו: קטנים וחופפים, כמו ערימה ליד השחקן */
+.ch-captured .cap { display: inline-flex; width: calc(var(--sq) * .42); height: calc(var(--sq) * .42); }
+.ch-captured .cap + .cap { margin-inline-start: calc(var(--sq) * -.16); }
+.ch-captured .cap .cp { width: 100%; height: 100%; stroke: none; }
 .ch-captured .adv {
   margin-inline-start: 8px;
   padding: 2px 6px;
@@ -226,28 +226,18 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: calc(var(--sq) * .82);
-  line-height: 1;
-  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'DejaVu Sans', 'Apple Symbols', sans-serif;
   pointer-events: none;
   z-index: 2;
   transition: opacity .12s;
 }
-/* לבן: מילוי לבן וקו מתאר כהה. שחור: מילוי כהה והילה בהירה דקה */
-.ch-pc.w {
-  color: #fffdf8;
-  -webkit-text-stroke: calc(var(--sq) * .03) #24211d;
-  paint-order: stroke fill;
-}
-.ch-pc.b {
-  color: #26262b;
-  -webkit-text-stroke: calc(var(--sq) * .016) #0d0d10;
-  paint-order: stroke fill;
-}
-/* צל מגע — הכלי עומד על הלוח. filter ולא text-shadow: הוא עוקב אחרי
-   צורת הכלי כולל קו המתאר */
-.ch-pc.w, .ch-pc.b {
-  filter: drop-shadow(0 calc(var(--sq) * .04) calc(var(--sq) * .025) rgba(0, 0, 0, .38));
+/* הכלי מצויר ב-SVG (js/chess/pieces.js) — זהה בכל מכשיר. צל מגע ב-filter,
+   כדי שיעקוב אחרי צורת הכלי ולא אחרי הריבוע */
+.ch-pc .cp {
+  width: 90%;
+  height: 90%;
+  stroke: none;
+  overflow: visible;
+  filter: drop-shadow(0 calc(var(--sq) * .035) calc(var(--sq) * .03) rgba(0, 0, 0, .32));
 }
 .ch-pc.is-lifted { opacity: .3; }
 .ch-pc.is-moving { transition: transform .18s var(--ease); z-index: 4; }
@@ -261,7 +251,7 @@
   pointer-events: none;
   transform: translate(-50%, -60%) scale(1.22);
 }
-.ch-drag .ch-pc { filter: drop-shadow(0 calc(var(--sq) * .14) calc(var(--sq) * .08) rgba(0, 0, 0, .4)); }
+.ch-drag .ch-pc .cp { filter: drop-shadow(0 calc(var(--sq) * .14) calc(var(--sq) * .08) rgba(0, 0, 0, .4)); }
 .ch-drag .ch-pc { position: absolute; }
 
 /* ------------------------------- מצב ------------------------------------ */
@@ -386,4 +376,65 @@
 @media (prefers-reduced-motion: reduce) {
   .ch-pc.is-moving { transition: none; }
   .ch-sq.is-hint::before { animation: none; }
+}
+
+/* ------------------------------ טלפון לרוחב ------------------------------ */
+/*
+ * כמו באפליקציות השחמט הגדולות: הלוח בגובה המסך המלא, ולידו עמודה אחת
+ * שמסודרת כמו הלוח עצמו — היריב למעלה, את/ה למטה, וביניהם רשימת המהלכים
+ * (שגדלה לגובה ונגללת), שורת המצב והכלים. .ch-stage נפתח (display:
+ * contents) כדי שכל ילד שלו יישב ישירות ברשת של הדף.
+ * רוחב העמודה המינימלי (--ch-side) נקרא גם ב-JS כדי לחשב את גודל המשבצת.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app {
+    --ch-side: 236px;
+    display: grid;
+    grid-template-columns: minmax(var(--ch-side), 340px) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas:
+      "top     board"
+      "ptop    board"
+      "moves   board"
+      "status  board"
+      "actions board"
+      "pbot    board"
+      "foot    board";
+    justify-content: center;
+    column-gap: 18px;
+    row-gap: 7px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .topbar { grid-area: top; flex-wrap: wrap; row-gap: 6px; }
+  .ch-stage { display: contents; }
+  .ch-board-wrap { grid-area: board; align-self: center; padding: 6px; border-radius: 12px; }
+
+  .ch-player { width: auto; min-height: 36px; padding: 4px 10px 4px 7px; font-size: .8rem; }
+  #playerTop { grid-area: ptop; }
+  #playerBottom { grid-area: pbot; }
+
+  /* רשימת המהלכים — לוח קטן שגדל לגובה ונגלל, במקום שורה אופקית */
+  .ch-moves {
+    grid-area: moves;
+    width: auto;
+    min-height: 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--highlight), var(--shadow-sm);
+  }
+
+  .ch-status { grid-area: status; justify-self: center; margin: 0; padding: 3px 12px; font-size: .78rem; }
+  .ch-actions { grid-area: actions; width: auto; gap: 6px; }
+  .ch-actions .tool { min-height: 38px; }
+  .ch-actions .tool span:not(.tool-badge) { display: none; }
+
+  .footer { grid-area: foot; }
 }
