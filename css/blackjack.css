@@ -499,9 +499,16 @@
 }
 .bj-btn svg { width: 18px; height: 18px; }
 .bj-row .bj-deal { flex: 1.7 1 0; font-size: 1.02rem; }
+/* כפתור החלוקה הוא .btn-primary של האתר (הדרגה, שפה תחתונה והילה) —
+   כאן רק מגדילים את ההילה כי זו הפעולה המרכזית בין ידיים */
 .bj-deal:not([disabled]) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    0 3px 0 var(--accent-edge),
+    0 12px 26px -8px var(--accent-glow);
+}
+.bj-deal:not([disabled]):active {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 var(--accent-edge);
 }
 
 .bj-prompt {
@@ -538,11 +545,14 @@
   cursor: pointer;
   -webkit-touch-callout: none;
   user-select: none;
-  transition: transform .12s var(--ease), opacity .16s, box-shadow .2s, background .16s;
+  /* מקש מישושי, כמו .tool ו-.btn של האתר: שפה תחתונה ששוקעים אליה */
+  --act-edge: var(--edge);
+  box-shadow: var(--highlight), 0 3px 0 var(--act-edge), var(--shadow-sm);
+  transition: transform .12s var(--ease), opacity .16s, box-shadow .12s var(--ease), background .16s;
 }
 .bj-act svg { width: 19px; height: 19px; color: var(--text-2); }
 .bj-act-ico { font-weight: 900; font-size: .9rem; color: var(--text-2); letter-spacing: -.04em; direction: ltr; }
-.bj-act:active { transform: scale(.96); }
+.bj-act:active { transform: translateY(3px); box-shadow: 0 0 0 var(--act-edge); }
 .bj-act[disabled] { opacity: .3; pointer-events: none; }
 
 /* קלף ועומד — גדולות, צבע מלא, באזור האגודל */
@@ -555,21 +565,24 @@
 }
 .bj-actions-main .bj-act svg { width: 22px; height: 22px; stroke-width: 2.6; }
 .bj-act-hit {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent));
-  color: var(--accent-text);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-.bj-act-hit svg { color: var(--accent-text); }
-.bj-act-stand {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 82%, #fff), var(--success));
+  --act-edge: var(--accent-edge);
+  background: var(--accent-fill);
   color: #fff;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--success) 28%, transparent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 3px 0 var(--act-edge), 0 12px 24px -10px var(--accent-glow);
 }
-:root[data-theme="dark"] .bj-act-stand { color: #0b1f16; }
+.bj-act-hit svg { color: #fff; }
+.bj-act-stand {
+  --act-edge: #0a6f4b;
+  background: linear-gradient(150deg, #3ddc9b, #14a873 55%, #0e8f60);
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 3px 0 var(--act-edge), 0 12px 24px -10px rgba(18, 163, 112, .55);
+}
 .bj-act-stand svg { color: inherit; }
 
 /* הפעולה המומלצת (רמת מתחיל, או אחרי רמז) */
-.bj-act.is-advised { box-shadow: 0 0 0 3px var(--hint), 0 6px 16px rgba(217, 134, 31, .25); }
+.bj-act.is-advised { box-shadow: 0 3px 0 var(--act-edge), 0 0 0 3px var(--hint), 0 8px 20px rgba(224, 138, 18, .35); }
 .bj-act.is-advised::after {
   content: "מומלץ";
   position: absolute;
