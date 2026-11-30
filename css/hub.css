@@ -291,14 +291,24 @@
 
 /* --------------------------- מסכים גדולים ------------------------------- */
 
+/* האריח הראשון מוצג כ"משחק מוצג": רוחב כפול בטלפון, ו-2×2 במחשב.
+   כך גם 13 המשחקים ממלאים את הרשת בלי אריח בודד בשורה האחרונה */
+.game-card.is-featured { grid-column: span 2; }
+.game-card.is-featured .game-art { aspect-ratio: 2 / 1; --art-scale: 2; }
+.game-card.is-featured .game-title { font-size: 1.2rem; }
+.game-card.is-featured .game-tags .tag:not([id]) { display: inline-block; }
+
 @media (min-width: 700px) {
-  .hub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .app:has(.hub-grid) { max-width: 1040px; padding-inline: 24px; }
+  .hub-hero { padding-top: 26px; }
+  .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .game-art { --art-scale: 1.75; }
   .game-tags .tag:not([id]) { display: inline-block; }
   .game-desc { font-size: .76rem; }
-}
-@media (min-width: 1000px) {
-  .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-card.is-featured { grid-row: span 2; }
+  .game-card.is-featured .game-art { flex: 1; aspect-ratio: auto; min-height: 220px; --art-scale: 2.8; }
+  .game-card.is-featured .game-title { font-size: 1.5rem; }
+  .game-card.is-featured .game-desc { font-size: .86rem; -webkit-line-clamp: 3; }
 }
 @media (max-width: 350px) {
   .game-art { --art-scale: 1.3; }
