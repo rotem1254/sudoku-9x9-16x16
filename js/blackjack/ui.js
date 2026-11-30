@@ -112,6 +112,7 @@
     btnLevel: $('#btnLevel'),
     betControls: $('#betControls'),
     chipRack: $('#chipRack'),
+    docks: $('.bj-docks'),
     btnClear: $('#btnClear'),
     btnRebet: $('#btnRebet'),
     btnDeal: $('#btnDeal'),
@@ -293,11 +294,20 @@
     // מה שאינו קלפים — מראש הדף ועד תחתית השולחן, פחות שתי שורות הקלפים —
     // ומוסיפים את אזור הכפתורים. לוקחים את הקטן מבין שני החישובים, כך
     // שבטלפון, שבו ההערכה כבר מכוילת, שום דבר לא משתנה
+    //
+    // המדידה היא עד סוף התוכן בפועל — כולל הפוטר, שבמחשב מוצג מתחת
+    // לפקדים — ואזור הפקדים נספר לפי הגובה המרבי שלו (DOCK) ולא לפי השלב
+    // הנוכחי, כדי שגודל הקלף לא יקפוץ בין הימור, תור ותוצאה
     const cur = parseFloat(el.table.style.getPropertyValue('--card-w')) || 66;
-    const tableBottom = el.table.getBoundingClientRect().bottom + window.scrollY;
+    const app = el.table.closest('.app');
+    const shown = [...app.children].filter((c) => c.offsetParent !== null);
+    const last = shown[shown.length - 1];
+    const contentBottom = last.getBoundingClientRect().bottom + window.scrollY +
+      parseFloat(getComputedStyle(app).paddingBottom || 0);
+    const docksH = el.docks ? el.docks.offsetHeight : 0;
     const rows = Math.max(el.dealerCards.offsetHeight, cur * 1.4) + Math.max(el.hands.offsetHeight, cur * 1.4);
     const DOCK = 150;
-    const byMeasure = (window.innerHeight - (tableBottom - rows) - DOCK) / 2.8;
+    const byMeasure = (window.innerHeight - (contentBottom - rows - docksH) - DOCK) / 2.8;
     // לרוחב: מסילה, שתי כותרות אזור, ריווח ופס הדפס צר — כ-135px; השאר
     // לשתי שורות הקלפים. כל עוד משהו גולש, מקטינים שוב (ראה סוף הפונקציה)
     const byLand = (el.table.clientHeight - 142) / 2.8;

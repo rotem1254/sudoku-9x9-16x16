@@ -31,6 +31,8 @@
   // לפיקסל שלם, ועובי 0.15 במקום 0.08 משאיר את האבן באותו רוחב בדיוק
   const depthRatio = () => (window.innerWidth < 520 ? 0.15 : 0.14);
   const MAX_TW = 58;
+  /* אותו תנאי כמו ב-CSS (טלפון לרוחב) */
+  const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
 
   /* --------------------------------------------------------------------- */
   /* אחסון                                                                  */
@@ -178,6 +180,12 @@
     // רוחב כולל = עמודות × רוחב אבן + הזזת השכבות + עובי הצד
     const DEPTH = depthRatio();
     let tw = avail / (cols + DEPTH * (b.layers + 1));
+    // בטלפון לרוחב הגובה הוא המגבלה: הלבד ממלא את גובה המסך, והאבן
+    // מוגבלת גם כך שכל שמונה השורות ייכנסו בו
+    if (LANDSCAPE.matches) {
+      const availH = el.felt.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      tw = Math.min(tw, availH / ((b.h / 2) * RATIO + DEPTH * (b.layers + 1)));
+    }
     tw = Math.max(16, Math.min(MAX_TW, Math.floor(tw)));
     dims.tw = tw;
     dims.th = Math.round(tw * RATIO);
@@ -587,8 +595,10 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       // בטלפון שורת הכתובת משנה גובה בגלילה — רק שינוי רוחב מצריך ציור מחדש
-      if (!state.game || el.felt.clientWidth === lastWidth) return;
-      lastWidth = el.felt.clientWidth;
+      // לרוחב הלבד נמדד גם לפי הגובה, ולכן שם גם שינוי גובה נחשב
+      const key = el.felt.clientWidth + (LANDSCAPE.matches ? 'x' + el.felt.clientHeight : '');
+      if (!state.game || key === lastWidth) return;
+      lastWidth = key;
       measure();
       state.els.forEach((node, id) => place(state.game.tiles[id], node));
     }, 120);
@@ -614,7 +624,7 @@
     } else {
       newGame();
     }
-    lastWidth = el.felt.clientWidth;
+    lastWidth = el.felt.clientWidth + (LANDSCAPE.matches ? 'x' + el.felt.clientHeight : '');
 
     if (!store.ok) setTimeout(() => toast('אחסון מקומי חסום — ההתקדמות לא תישמר'), 900);
   }

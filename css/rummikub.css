@@ -749,17 +749,62 @@
  * נשאר ברוחב מלא מתחתיו אבל נמוך יותר
  */
 @media (orientation: landscape) and (max-height: 560px) {
-  .app { max-width: none; gap: 6px; }
-  .opponents { font-size: .7rem; }
+  /*
+   * שני טורים: בטור הרחב השולחן (כל הגובה הפנוי) והמגש מתחתיו לרוחב
+   * מלא — כך שבשורה אחת של המגש נכנסות 15+ אבנים. בטור הצר: הסרגל,
+   * היריבים, המצב והכפתורים, עם "סיים תור" בתחתית ליד האגודל.
+   */
+  .app {
+    --side-w: clamp(196px, 25vw, 250px);
+    max-width: none;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side-w);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 6px;
+    overflow: hidden;
+  }
+  .table-area  { grid-area: 1 / 1 / 5 / 2; min-height: 0; }
+  .rack-wrap   { grid-area: 5 / 1; align-self: end; }
+  .topbar      { grid-area: 1 / 2; flex-wrap: wrap; row-gap: 6px; }
+  .opponents   { grid-area: 2 / 2; }
+  .statusbar   { grid-area: 3 / 2; }
+  .rk-actions  { grid-area: 5 / 2; align-self: end; }
+  .footer { display: none; }
+
+  .topbar .logo { flex: 1 0 100%; }
+  .topbar-actions { flex: 1 0 100%; justify-content: space-between; gap: 3px; }
+  .topbar-actions .icon-btn { width: 34px; height: 34px; }
+
+  .opponents { font-size: .7rem; gap: 4px; }
   .opp-av { width: 20px; height: 20px; font-size: .68rem; }
 
-  .table-area { max-height: 46vh; }
-  .table-scroll { max-height: 46vh; }
+  /* מצב: רשת של שניים בשורה, עם תוויות */
+  .statusbar { display: grid; grid-template-columns: 1fr 1fr; row-gap: 3px; padding: 5px 8px; }
+  .stat-label { display: block; }
 
-  .rack-wrap { padding: 6px 8px; }
-  .rack { max-height: 26vh; overflow-y: auto; }
-  .tile, .rack { --tile-w: 34px; }
+  .table-scroll { min-height: 0; max-height: none; padding: 8px; gap: 6px; }
+  .table-area .tile, .table-scroll { --tile-w: 31px; }
 
-  .rk-actions .tool span { display: none; }
-  .rk-actions .tool { min-height: 38px; }
+  /* מגש נמוך: כותרת דקה, ועד שתי שורות אבנים (השלישית נגללת) */
+  .rack-wrap { padding: 5px 8px 7px; }
+  .rack-head { margin-bottom: 4px; }
+  .rack-title { display: none; }
+  .rack-sorts .chip { padding: 3px 9px; font-size: .64rem; }
+  .rack, .rack .tile { --tile-w: 33px; }
+  .rack { max-height: calc(var(--row-h) * 2 + 9px); overflow-y: auto; gap: 6px 3px; }
+
+  .rk-actions { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .rk-actions .tool { min-height: 40px; gap: 1px; }
+  .rk-actions .tool span { display: block; font-size: .6rem; }
+  .rk-actions .tool.is-primary { grid-column: 1 / -1; min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) {
+  .topbar-actions .icon-btn { width: 32px; height: 32px; border-radius: 10px; }
+  .rk-actions .tool { min-height: 36px; }
+  .rk-actions .tool:not(.is-primary) span { display: none; }
+  .table-area .tile, .table-scroll { --tile-w: 28px; }
+  .rack, .rack .tile { --tile-w: 30px; }
 }

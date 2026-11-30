@@ -93,29 +93,36 @@
     </div>
 
     <div class="tt-controls" id="controls" dir="ltr" hidden>
-      <button type="button" class="tt-btn" data-act="hold" aria-label="שמירה">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 12h6"/></svg>
-        <span>שמור</span>
-      </button>
-      <button type="button" class="tt-btn" data-act="ccw" aria-label="סיבוב נגד כיוון השעון">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg>
-      </button>
-      <button type="button" class="tt-btn" data-act="cw" aria-label="סיבוב עם כיוון השעון">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg>
-      </button>
-      <button type="button" class="tt-btn" data-act="hard" aria-label="הפלה">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
-        <span>הפל</span>
-      </button>
-      <button type="button" class="tt-btn" data-act="left" aria-label="שמאלה">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-      </button>
-      <button type="button" class="tt-btn tt-btn-wide" data-act="soft" aria-label="ירידה רכה">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <button type="button" class="tt-btn" data-act="right" aria-label="ימינה">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
+      <!-- שתי קבוצות: בטלפון לרוחב הן נפרדות לשני צידי הבאר (כמו קונסולה
+           ביד) — תזוזה ביד שמאל, סיבוב והפלה ביד ימין. לאורך הן display:contents
+           ושבעת הכפתורים יושבים ברשת אחת כמו קודם -->
+      <div class="tt-pad tt-pad-act">
+        <button type="button" class="tt-btn" data-act="hold" aria-label="שמירה">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 12h6"/></svg>
+          <span>שמור</span>
+        </button>
+        <button type="button" class="tt-btn" data-act="ccw" aria-label="סיבוב נגד כיוון השעון">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg>
+        </button>
+        <button type="button" class="tt-btn" data-act="cw" aria-label="סיבוב עם כיוון השעון">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg>
+        </button>
+        <button type="button" class="tt-btn" data-act="hard" aria-label="הפלה">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+          <span>הפל</span>
+        </button>
+      </div>
+      <div class="tt-pad tt-pad-move">
+        <button type="button" class="tt-btn" data-act="left" aria-label="שמאלה">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="tt-btn tt-btn-wide" data-act="soft" aria-label="ירידה רכה">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <button type="button" class="tt-btn" data-act="right" aria-label="ימינה">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
     </div>
   </main>
 

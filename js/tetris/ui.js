@@ -56,6 +56,8 @@
   };
 
   const coarse = window.matchMedia('(pointer: coarse)').matches;
+  /* אותו תנאי כמו בגיליונות — טלפון שסובב לרוחב */
+  const landscape = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
 
   const DEFAULT_PREFS = {
     theme: 'auto',
@@ -183,13 +185,24 @@
     dims.dpr = Math.min(window.devicePixelRatio || 1, 3);
     el.controls.hidden = !state.prefs.controls;
 
-    const playW = el.play.clientWidth || 360;
-    // לוח 10 + שתי עמודות צד (חלק בחצי גודל = ~2.4 ריבועים) + רווחים
-    const byW = (playW - 16) / (10 + 2 * 2.4);
-    const top = el.play.getBoundingClientRect().top + window.scrollY;
-    const ctrlH = state.prefs.controls ? el.controls.offsetHeight + 12 : 0;
-    const footer = 44;
-    const byH = (window.innerHeight - top - ctrlH - footer - 12) / ROWS;
+    let byW, byH;
+    if (landscape.matches) {
+      // לרוחב (tetris.css): הבאר באמצע בכל הגובה, הכפתורים בצדדים. רוחב
+      // הטור האמצעי נקבע לפי התוכן — לכן מחשבים מהמסך ולא ממנו
+      const app = el.play.closest('.app');
+      const cs = getComputedStyle(app);
+      const availH = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      byH = (availH - 14) / ROWS;
+      byW = (window.innerWidth * 0.46 - 16) / (10 + 2 * 2.4);
+    } else {
+      const playW = el.play.clientWidth || 360;
+      // לוח 10 + שתי עמודות צד (חלק בחצי גודל = ~2.4 ריבועים) + רווחים
+      byW = (playW - 16) / (10 + 2 * 2.4);
+      const top = el.play.getBoundingClientRect().top + window.scrollY;
+      const ctrlH = state.prefs.controls ? el.controls.offsetHeight + 12 : 0;
+      const footer = 44;
+      byH = (window.innerHeight - top - ctrlH - footer - 12) / ROWS;
+    }
     const cell = Math.max(12, Math.min(36, Math.floor(Math.min(byW, byH))));
     dims.cell = cell;
     dims.mini = Math.max(7, Math.round(cell * 0.5));

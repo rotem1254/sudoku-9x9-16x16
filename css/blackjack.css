@@ -631,6 +631,9 @@
    נראית במגש הזריקה, והמינימום כתוב בעיגול ההימור */
 @media (max-height: 760px) and (max-width: 699px) {
   .bj-page .footer { display: none; }
+  /* הדפס הכללים על הלבד תפס ~115px — בטלפון נמוך (iPhone SE) הם בדיוק
+     מה שדחף את "קלף" ו"עומד" מתחת לקצה המסך */
+  .bj-print { max-height: 76px; margin: -6px 0; }
   .bj-act { min-height: 44px; }
   .bj-actions-main .bj-act { min-height: 54px; }
 }

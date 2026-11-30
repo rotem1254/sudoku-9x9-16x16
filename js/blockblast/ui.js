@@ -237,10 +237,15 @@
 
   /** גודל תא במגש — מתכווץ כדי שהחלק הרחב ביותר עדיין ייכנס. */
   function trayCellSize(piece) {
-    const slotWidth = (el.tray.clientWidth - 16) / 3 - 16;
+    // בטלפון לרוחב המגש הוא טור אחד לצד הלוח (blockblast.css): כל משבצת
+    // ברוחב המגש כולו, וגבוהה יותר — אז גם החלק יכול להיות גדול יותר
+    const cols = getComputedStyle(el.tray).gridTemplateColumns.split(' ').length || 3;
+    const slotWidth = (el.tray.clientWidth - 16) / cols - 16;
     const byWidth = slotWidth / Math.max(piece.cols, 1);
-    const byHeight = 62 / Math.max(piece.rows, 1);
-    return Math.max(8, Math.min(17, Math.floor(Math.min(byWidth, byHeight))));
+    const slotH = cols === 1 ? (el.tray.clientHeight - 16) / 3 - 18 : 62;
+    const byHeight = slotH / Math.max(piece.rows, 1);
+    const max = cols === 1 ? 19 : 17;
+    return Math.max(8, Math.min(max, Math.floor(Math.min(byWidth, byHeight))));
   }
 
   function renderTray() {

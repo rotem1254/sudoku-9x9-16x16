@@ -242,4 +242,21 @@
   .stat-label { font-size: .74rem; }
   .stat-value { font-size: 1.15rem; }
   .stat:first-child .stat-value { font-size: 1.55rem; }
+
+  /* "משחק חדש" — בתחתית הלוח הצדדי ככפתור של ממש, לא קישור */
+  .app > .footer { flex-direction: column; align-items: stretch; gap: 6px; }
+  .app > .footer .footer-sep { display: none; }
+  .app > .footer #footerInfo { order: -1; text-align: center; }
+  .app > .footer .link-btn {
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: var(--highlight), 0 3px 0 var(--edge), var(--shadow-sm);
+    color: var(--text);
+    font-size: .86rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .app > .footer .link-btn:active { transform: translateY(2px); box-shadow: var(--highlight), 0 1px 0 var(--edge); }
 }

@@ -183,6 +183,9 @@
     dims.oy = PAD;
     dims.W = w.width + PAD * 2;
     dims.H = w.height + PAD;
+    // יחס הגובה לרוחב — בטלפון לרוחב ה-CSS קובע את רוחב הלוח לפי הגובה
+    // הפנוי, ולשם כך הוא צריך לדעת את היחס (bubbles.css)
+    el.board.style.setProperty('--bb-aspect', (dims.H / dims.W).toFixed(4));
     const cssW = el.canvas.clientWidth || el.board.clientWidth || 360;
     const cssH = cssW * (dims.H / dims.W);
     el.canvas.style.height = cssH + 'px';
