@@ -213,6 +213,7 @@
       b.type = 'button';
       b.className = 'mj-tile';
       b.dataset.id = String(t.id);
+      b.dataset.z = String(t.z); // הבהרה לפי קומה — ב-CSS
       b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces);
       place(t, b);
       state.els.set(t.id, b);

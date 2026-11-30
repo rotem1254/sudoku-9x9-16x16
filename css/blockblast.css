@@ -16,48 +16,41 @@
  * =========================================================================== */
 
 /* ------------------------------ צבעי המשחק ------------------------------ */
+/*
+ * "תיבת תכשיטים": לוח כחול-לילה עמוק עם בארות שקועות, ועליו אבני חן
+ * מבריקות עם פאות — אור מלמעלה-שמאל, צל מלמטה-ימין. הלוח כהה גם במצב
+ * בהיר, בכוונה: על רקע כהה הצבעים של החלקים זוהרים, וזה כל הקסם.
+ */
 
 :root {
-  --bb-panel: #cfd6ea;      /* פאנל הלוח שמאחורי התאים */
-  --bb-empty: #eef1f8;      /* תא פנוי (באר שקועה) */
-  --bb-empty-line: #d9dce4; /* קו הפרדה עדין בין תאים */
-  --bb-filled: #4b5568;     /* תא תפוס — ברירת מחדל אם אין צבע */
-  --bb-ghost: #93a7e6;      /* סימון המקום שאליו החלק ייפול */
-  --bb-bad: #e79295;        /* מקום שאינו חוקי */
-  --bb-flash: #ffffff;      /* הבזק לפני שהשורה נעלמת */
+  --bb-panel-1: #2d3a86;     /* פאנל הלוח — הדרגה עליונה */
+  --bb-panel-2: #1c2361;     /*                 ותחתונה */
+  --bb-panel-edge: #121746;  /* שפת הלוח */
+  --bb-empty: #18205a;       /* תא פנוי (באר שקועה) */
+  --bb-filled: #6b76a8;      /* תא תפוס — ברירת מחדל אם אין צבע */
+  --bb-bad: #ff5a6e;         /* מקום שאינו חוקי */
+  --bb-flash: #ffffff;       /* הבזק לפני שהשורה נעלמת */
 
   /*
    * צבעי החלקים — פלטה חיה בסגנון המשחק המקורי. כל צורה מקבלת צבע קבוע
    * משלה (ראו pieceColor ב-ui.js), כך שהמגש נראה כמו קשת ולא כמו גוון אחד.
-   * הברק והתלת-מימד נבנים ב-CSS מעל הצבע הזה, ולכן הצבע כאן שטוח בכוונה.
+   * הברק והפאות נבנים ב-CSS מעל הצבע הזה, ולכן הצבע כאן שטוח בכוונה.
    */
-  --bb-p1: #4d7cfe;   /* כחול   */
-  --bb-p2: #2ec27e;   /* ירוק   */
-  --bb-p3: #ff9f1c;   /* כתום   */
-  --bb-p4: #ff5a5f;   /* אדום   */
-  --bb-p5: #9b5de5;   /* סגול   */
-  --bb-p6: #22c3e6;   /* טורקיז */
-  --bb-p7: #f4c430;   /* צהוב   */
-  --bb-p8: #ff6bcb;   /* ורוד   */
+  --bb-p1: #3f7bff;   /* כחול   */
+  --bb-p2: #22c36f;   /* ירוק   */
+  --bb-p3: #ff9a1a;   /* כתום   */
+  --bb-p4: #ff4d5a;   /* אדום   */
+  --bb-p5: #9a55f0;   /* סגול   */
+  --bb-p6: #19c2ea;   /* טורקיז */
+  --bb-p7: #ffc928;   /* צהוב   */
+  --bb-p8: #ff5fc4;   /* ורוד   */
 }
 
 :root[data-theme="dark"] {
-  --bb-panel: #191d26;
-  --bb-empty: #232833;
-  --bb-empty-line: #2b313d;
-  --bb-filled: #7d879e;
-  --bb-ghost: #43508a;
-  --bb-bad: #5a2f32;
-  --bb-flash: #ffffff;
-
-  --bb-p1: #5b87ff;
-  --bb-p2: #35cf88;
-  --bb-p3: #ffab3d;
-  --bb-p4: #ff6b70;
-  --bb-p5: #ab72ee;
-  --bb-p6: #37cfef;
-  --bb-p7: #f6cf4c;
-  --bb-p8: #ff81d3;
+  --bb-panel-1: #222b66;
+  --bb-panel-2: #141a48;
+  --bb-panel-edge: #070a24;
+  --bb-empty: #10163f;
 }
 
 /* -------------------------------- פריסה --------------------------------- */
@@ -73,79 +66,113 @@
 /* --------------------------------- הלוח --------------------------------- */
 
 .board {
-  --gap: 5px;
+  --gap: 4px;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: var(--gap);
   width: 100%;
   max-width: 420px;
-  padding: calc(var(--gap) + 2px);
-  border-radius: 16px;
-  /* פאנל עם עומק עדין — הלוח יושב על משטח ולא צף בריק */
+  padding: calc(var(--gap) + 6px);
+  border-radius: 20px;
   background:
-    linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(0, 0, 0, .10)),
-    var(--bb-panel);
+    radial-gradient(120% 80% at 50% 0%, rgba(120, 150, 255, .25), transparent 60%),
+    linear-gradient(180deg, var(--bb-panel-1), var(--bb-panel-2));
   box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, .14),
-    0 6px 18px rgba(0, 0, 0, .12);
+    inset 0 1px 0 rgba(255, 255, 255, .18),
+    inset 0 0 0 1px rgba(255, 255, 255, .05),
+    0 5px 0 var(--bb-panel-edge),
+    0 24px 44px -16px rgba(20, 25, 90, .6);
   /* הגרירה מטופלת בקוד, ובלי זה הדפדפן גולל את הדף באמצע מהלך */
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-/* תא פנוי — "באר" שקועה קלה */
+/* תא פנוי — "באר" שקועה */
 .cell {
+  position: relative;
   aspect-ratio: 1;
-  border-radius: 22%;
+  border-radius: 20%;
   background: var(--bb-empty);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .10);
-  transition: background-color .12s var(--ease), box-shadow .12s var(--ease);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, .35),
+    inset 0 -1px 0 rgba(255, 255, 255, .06);
+  transition: background-color .12s var(--ease), box-shadow .12s var(--ease), transform .12s var(--ease);
 }
 
 /*
- * תא תפוס — בלוק תלת-מימדי מבריק. הצבע (var(--fill)) מגיע מהחלק שהניח
- * אותו, והברק והבָּלֶט נבנים כאן מעליו כך שכל צבע מקבל את אותו מראה:
- *   - שכבת גרדיאנט: אור למעלה, צל למטה (הברק)
- *   - inset box-shadow: קצה עליון בהיר וקצה תחתון כהה (העומק)
- *   - צל חיצוני קטן שמנתק את הבלוק מהתא
+ * אבן חן — הצבע (var(--fill)) מגיע מהחלק שהניח אותה, והפאות והברק
+ * נבנים כאן מעליו, כך שכל צבע מקבל את אותו מראה:
+ *   - ברק אליפטי בפינה העליונה
+ *   - הדרגה אנכית: אור למעלה, צל למטה
+ *   - פאות: עליונה ושמאלית בהירות, תחתונה וימנית כהות
  */
-.cell.is-on {
+.cell.is-on,
+.piece i.on,
+.drag-piece i.on {
   background-color: var(--fill, var(--bb-filled));
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, .34) 0%,
-    rgba(255, 255, 255, .06) 42%,
-    rgba(0, 0, 0, .16) 100%
-  );
+  background-image:
+    radial-gradient(70% 45% at 32% 22%, rgba(255, 255, 255, .55), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .18) 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, .45),
-    inset 0 -3px 0 rgba(0, 0, 0, .22),
-    inset 2px 0 0 rgba(255, 255, 255, .12),
-    inset -2px 0 0 rgba(0, 0, 0, .14),
-    0 2px 3px rgba(0, 0, 0, .18);
+    inset 0 3px 0 rgba(255, 255, 255, .42),
+    inset 3px 0 0 rgba(255, 255, 255, .16),
+    inset 0 -4px 0 rgba(0, 0, 0, .28),
+    inset -3px 0 0 rgba(0, 0, 0, .14),
+    0 2px 4px rgba(0, 0, 0, .3);
 }
 
-/* סימון המקום בזמן גרירה — תצוגה מקדימה שקופה-למחצה */
+/* סימון המקום בזמן גרירה — צל בצבע החלק */
 .cell.is-ghost {
-  background: var(--bb-ghost);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .30);
+  background-color: color-mix(in srgb, var(--ghost-fill, #7f9cff) 50%, var(--bb-empty));
+  background-image: radial-gradient(70% 45% at 32% 22%, rgba(255, 255, 255, .25), transparent 70%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--ghost-fill, #7f9cff) 85%, #fff),
+    0 0 12px color-mix(in srgb, var(--ghost-fill, #7f9cff) 55%, transparent);
 }
 .cell.is-bad {
-  background: var(--bb-bad);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25);
+  background: color-mix(in srgb, var(--bb-bad) 30%, var(--bb-empty));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bb-bad) 70%, transparent);
 }
+
+/*
+ * שורה/עמודה שתתפוצץ אם החלק יונח כאן — האבנים שבה מתחלפות לצבע
+ * החלק ונדלקות, כמו במשחק המקורי
+ */
+.cell.is-preclear.is-on {
+  background-color: var(--ghost-fill, var(--fill));
+  transform: scale(1.04);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, .5),
+    inset 0 -4px 0 rgba(0, 0, 0, .22),
+    0 0 14px color-mix(in srgb, var(--ghost-fill, #fff) 70%, transparent);
+  animation: bbPreGlow .9s ease-in-out infinite alternate;
+}
+@keyframes bbPreGlow { to { filter: brightness(1.18); } }
 
 /*
  * הבזק לפני שהשורה נעלמת. בלי זה שורה פשוט "קופצת" לריק ואי אפשר לראות
  * מה בדיוק נוקה — וזו הפעולה הכי חשובה במשחק
  */
-.cell.is-clearing { animation: bbClear .3s var(--ease) forwards; }
+.cell.is-clearing { animation: bbClear .32s var(--ease) forwards; z-index: 1; }
+.cell.is-clearing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid rgba(255, 255, 255, .9);
+  animation: bbBurst .32s var(--ease) forwards;
+  pointer-events: none;
+}
 
 @keyframes bbClear {
-  0%   { background: var(--fill, var(--bb-filled)); box-shadow: none; transform: scale(1); }
-  35%  { background: var(--bb-flash); transform: scale(1.16); }
-  100% { background: var(--bb-empty); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .10); transform: scale(1); }
+  0%   { background-color: var(--fill, var(--bb-filled)); transform: scale(1); }
+  30%  { background-color: var(--bb-flash); transform: scale(1.18); box-shadow: 0 0 22px rgba(255, 255, 255, .9); }
+  100% { background-color: var(--bb-empty); background-image: none; transform: scale(1); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .35); }
+}
+@keyframes bbBurst {
+  from { opacity: 1; transform: scale(.9); }
+  to   { opacity: 0; transform: scale(1.9); }
 }
 
 /* --------------------------------- המגש --------------------------------- */
@@ -155,27 +182,32 @@
 .tray {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   max-width: 420px;
-  min-height: 92px;
+  min-height: 96px;
 }
 
 .slot {
   display: grid;
   place-items: center;
-  padding: 8px 4px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  padding: 10px 4px;
+  border-radius: 18px;
+  background: var(--surface);
   border: 1px solid var(--line);
+  box-shadow: var(--highlight), 0 3px 0 var(--edge), var(--shadow-sm);
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
+  transition: transform .2s var(--spring), opacity .2s;
 }
-.slot.is-empty { opacity: .4; }
+@media (hover: hover) {
+  .slot:not(.is-empty):not(.is-stuck):hover { transform: translateY(-2px); }
+}
+.slot.is-empty { opacity: .45; box-shadow: none; background: transparent; border-style: dashed; }
 
 /* חלק שאין לו מקום על הלוח — עדיין מוצג, אבל מסומן כאבוד */
-.slot.is-stuck { opacity: .38; }
+.slot.is-stuck { opacity: .38; filter: grayscale(.7); }
 
 .piece {
   display: grid;
@@ -183,33 +215,30 @@
   cursor: grab;
   /* צורה, ולכן LTR — ראו ההסבר בראש הקובץ */
   direction: ltr;
+  filter: drop-shadow(0 3px 3px rgba(20, 25, 80, .2));
 }
 .piece i {
   display: block;
   width: var(--pc, 15px);
   height: var(--pc, 15px);
-  border-radius: 22%;
+  border-radius: 20%;
 }
+/* פאות דקות יותר לאבן קטנה */
 .piece i.on {
-  background-color: var(--fill);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, .34) 0%,
-    rgba(255, 255, 255, .06) 42%,
-    rgba(0, 0, 0, .16) 100%
-  );
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, .45),
-    inset 0 -2px 0 rgba(0, 0, 0, .22),
-    0 1px 2px rgba(0, 0, 0, .16);
+    inset 0 2px 0 rgba(255, 255, 255, .42),
+    inset 2px 0 0 rgba(255, 255, 255, .14),
+    inset 0 -2px 0 rgba(0, 0, 0, .28),
+    inset -1.5px 0 0 rgba(0, 0, 0, .14);
 }
 .piece i.off { background: transparent; }
 
-.slot.is-dragging .piece { opacity: .22; }
+.slot.is-dragging .piece { opacity: .2; }
 
 .tray-hint {
   margin: 0;
   font-size: .74rem;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -224,27 +253,14 @@
   position: fixed;
   z-index: 60;
   display: grid;
-  gap: 3px;
+  gap: 4px;
   /* גם כאן: הרוח נצמדת ל-body שהוא RTL, ובלי זה היא נגררת הפוכה */
   direction: ltr;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .34));
+  filter: drop-shadow(0 12px 16px rgba(10, 14, 50, .45));
 }
-.drag-piece i { display: block; border-radius: 22%; }
-.drag-piece i.on {
-  background-color: var(--fill);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, .34) 0%,
-    rgba(255, 255, 255, .06) 42%,
-    rgba(0, 0, 0, .16) 100%
-  );
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, .45),
-    inset 0 -3px 0 rgba(0, 0, 0, .22),
-    0 2px 3px rgba(0, 0, 0, .18);
-}
+.drag-piece i { display: block; border-radius: 20%; }
 .drag-piece i.off { background: transparent; }
 
 /* -------------------------------- קומבו --------------------------------- */
@@ -253,11 +269,13 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 3px 12px;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 800;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb21a, #ff5a3c 60%, #ff2f7a);
+  color: #fff;
+  font-weight: 900;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 3px 0 #b8301f, 0 10px 22px -8px rgba(255, 80, 50, .6);
 }
 .combo-x { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .combo-word { font-size: .7rem; letter-spacing: .06em; }
@@ -265,7 +283,7 @@
 
 @keyframes bbBump {
   0% { transform: scale(1); }
-  45% { transform: scale(1.18); }
+  45% { transform: scale(1.28) rotate(-4deg); }
   100% { transform: scale(1); }
 }
 
@@ -276,10 +294,11 @@
   position: fixed;
   z-index: 55;
   pointer-events: none;
-  font-weight: 800;
-  font-size: 1.1rem;
-  color: var(--accent);
-  text-shadow: 0 1px 2px var(--bg);
+  font-weight: 900;
+  font-size: 1.35rem;
+  color: #ffd23a;
+  -webkit-text-stroke: 1px rgba(120, 60, 0, .35);
+  text-shadow: 0 2px 0 #c46a00, 0 6px 14px rgba(255, 170, 0, .5);
   animation: bbGain .8s var(--ease) forwards;
 }
 @keyframes bbGain {
@@ -300,7 +319,8 @@
 /* --------------------------- התאמות רספונסיביות ------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .cell.is-clearing { animation-duration: .01ms; }
+  .cell.is-clearing, .cell.is-clearing::after { animation-duration: .01ms; }
+  .cell.is-preclear.is-on { animation: none; }
   .combo.is-bump { animation: none; }
   .gain { animation-duration: .4s; }
 }
@@ -311,7 +331,7 @@
 }
 
 @media (min-width: 620px) {
-  .board { --gap: 4px; }
+  .board { --gap: 5px; }
 }
 
 /* ------------------------------ מקלדת ----------------------------------- */
@@ -320,6 +340,7 @@
 .slot.is-picked {
   border-color: var(--accent);
   background: var(--accent-soft-2);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 40%, var(--edge)), 0 0 0 3px var(--accent-soft);
 }
 
 /*
@@ -327,7 +348,7 @@
  * אין כאן שני מנגנוני משוב שונים לאותו דבר. מה שכן נוסף הוא טבעת
  * דקה, כדי שיהיה ברור שזה סמן שנשאר ולא הצצה חולפת
  */
-.cell.is-ghost { box-shadow: inset 0 0 0 2px var(--accent); }
+/* (הטבעת של הצל כבר מצוירת למעלה בצבע החלק) */
 
 /* --------------------------- מסך רוחבי ---------------------------------- */
 
