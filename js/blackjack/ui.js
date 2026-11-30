@@ -305,7 +305,9 @@
     const contentBottom = last.getBoundingClientRect().bottom + window.scrollY +
       parseFloat(getComputedStyle(app).paddingBottom || 0);
     const docksH = el.docks ? el.docks.offsetHeight : 0;
-    const rows = Math.max(el.dealerCards.offsetHeight, cur * 1.4) + Math.max(el.hands.offsetHeight, cur * 1.4);
+    // רק גובה הקלפים עצמם — תג הסכום והז'יטון שמתחת ליד הם גובה קבוע
+    const handRow = Math.max(0, ...[...el.hands.querySelectorAll('.bj-cards')].map((c) => c.offsetHeight));
+    const rows = Math.max(el.dealerCards.offsetHeight, cur * 1.4) + Math.max(handRow, cur * 1.4);
     const DOCK = 150;
     const byMeasure = (window.innerHeight - (contentBottom - rows - docksH) - DOCK) / 2.8;
     // לרוחב: מסילה, שתי כותרות אזור, ריווח ופס הדפס צר — כ-135px; השאר
@@ -313,7 +315,7 @@
     const byLand = (el.table.clientHeight - 142) / 2.8;
     const base = land
       ? Math.round(Math.max(40, Math.min(94, W / 4.7, byLand) - shrink))
-      : Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure)));
+      : Math.round(Math.max(52, Math.min(94, W / 4.7, byHeight, byMeasure) - shrink));
     el.table.style.setProperty('--card-w', base + 'px');
 
     const fit = (container, count, avail, cw, maxStep) => {
@@ -348,6 +350,15 @@
     // ממנו (פיצול לכמה ידיים, כותרות ארוכות), מקטינים את הקלף לפי העודף
     if (land && shrink < 40) {
       const over = el.table.scrollHeight - el.table.clientHeight;
+      if (over > 1) layout(shrink + Math.ceil(over / 2.8) + 1);
+    }
+    // במחשב: אותו תיקון מול תחתית הדף. בטלפון לאורך ההערכה כבר מכוילת
+    // ונשארת כמו שהייתה
+    else if (!land && window.innerWidth >= 700 && shrink < 40 && base > 52) {
+      const lastNow = [...app.children].filter((c) => c.offsetParent !== null).pop();
+      const bottom = lastNow.getBoundingClientRect().bottom + window.scrollY +
+        parseFloat(getComputedStyle(app).paddingBottom || 0);
+      const over = bottom - (el.docks ? el.docks.offsetHeight : 0) + DOCK - window.innerHeight;
       if (over > 1) layout(shrink + Math.ceil(over / 2.8) + 1);
     }
   }
