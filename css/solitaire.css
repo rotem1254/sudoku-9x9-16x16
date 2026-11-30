@@ -369,7 +369,57 @@ body {
 /* ב-waste פורסים עד שלושה קלפים כך שרואים את מה שמתחת */
 .pile.waste .card { inset-inline-start: calc(var(--fan, 0) * 1cqw); }
 
-/* שורת הקושי מגיעה מ-sudoku.css במקור; כאן רק הרוחב של כפתור החלוקה */
+/* ------------------------------ רמות קושי ------------------------------ */
+/*
+ * sudoku.css אינו נטען בדף הזה, ולכן בורר הקושי צויר עד עכשיו ככפתורי
+ * דפדפן גולמיים. כאן הוא מקבל את אותו "מתג מקטעים" כמו בסודוקו.
+ */
+.difficulty-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pills {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 3px rgba(22, 26, 48, .08);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.pill {
+  flex: 1;
+  padding: 8px 4px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s, color .16s, transform .12s var(--ease);
+}
+.pill:active { transform: scale(.95); }
+.pill.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 800;
+  box-shadow: var(--highlight), 0 1px 2px rgba(22, 26, 48, .1), 0 4px 10px -4px rgba(22, 26, 48, .18);
+  animation: pillIn .32s var(--spring, var(--ease));
+}
+:root[data-theme="dark"] .pills { box-shadow: inset 0 1px 3px rgba(0, 0, 0, .4); }
+:root[data-theme="dark"] .pill.is-active { background: var(--surface-3); }
+@keyframes pillIn { from { transform: scale(.9); } }
+@media (hover: hover) {
+  .pill:not(.is-active):hover { color: var(--text); }
+}
+
+/* כפתור החלוקה */
 @media (max-width: 430px) {
   .difficulty-row { flex-wrap: nowrap; }
   .btn-new { width: 44px; padding: 0; flex: 0 0 44px; }

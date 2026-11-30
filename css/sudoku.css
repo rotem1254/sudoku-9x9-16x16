@@ -11,8 +11,8 @@
   --diag-given-bg: #f8ebcb;
   /* תא נתון: כמעט לבן — נבדל מהמוזן בצבע ובמשקל, לא בבלוק אפור */
   --given-bg: #f6f7fb;
-  --peer-bg: #eef0ff;
-  --same-bg: #dfe3ff;
+  --peer-bg: #e7eaff;
+  --same-bg: #d6dcff;
   --board-ring: rgba(22, 26, 48, .08);
   --board-shadow: 0 2px 4px rgba(22, 26, 48, .06), 0 18px 40px -16px rgba(40, 46, 110, .32);
   --unit-glow: #fff4c2;
@@ -21,7 +21,7 @@
   --diag-bg: #2a2416;
   --diag-given-bg: #322b1a;
   --given-bg: #191d2b;
-  --peer-bg: #1c2238;
+  --peer-bg: #1f2644;
   --same-bg: #283160;
   --board-ring: rgba(255, 255, 255, .06);
   --board-shadow: 0 2px 4px rgba(0, 0, 0, .5), 0 24px 50px -18px rgba(0, 0, 0, .85);
@@ -237,7 +237,7 @@
 .cell:not(.is-given) .cell-value { font-weight: 600; }
 .cell.is-hint { color: var(--hint); background: var(--hint-soft); }
 @media (hover: hover) {
-  .cell:not(.is-selected):hover { background: color-mix(in srgb, var(--peer-bg) 70%, var(--surface)); }
+  .cell:not(.is-selected):not(.is-same):not(.is-error):not(.is-hint):hover { background: color-mix(in srgb, var(--peer-bg) 70%, var(--surface)); }
 }
 
 /* הדגשות */
@@ -470,6 +470,7 @@
   align-items: center;
   justify-content: center;
   min-height: 54px;
+  padding-bottom: 7px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 15px;
@@ -492,7 +493,7 @@
   content: "";
   position: absolute;
   inset-inline-start: 22%;
-  bottom: 5px;
+  bottom: 6px;
   width: calc(56% * var(--p, 0));
   height: 3px;
   border-radius: 2px;
@@ -504,7 +505,7 @@
   content: "";
   position: absolute;
   inset-inline: 22%;
-  bottom: 5px;
+  bottom: 6px;
   height: 3px;
   border-radius: 2px;
   background: var(--surface-3);
@@ -513,10 +514,7 @@
 .numpad[data-count="16"] .num::before { bottom: 4px; height: 2px; }
 .numpad[data-count="16"] .num { min-height: 46px; font-size: 1.15rem; }
 
-.num-label { position: relative; top: -2px; }
 .num-count {
-  position: relative;
-  top: -2px;
   font-size: .56rem;
   font-weight: 600;
   color: var(--muted);
@@ -602,7 +600,8 @@
   .tool { min-height: 42px; gap: 0; }
   .tool span:not(.tool-badge) { display: none; }
   .tool svg { width: 21px; height: 21px; }
-  .num { min-height: 40px; font-size: 1.25rem; }
+  .num { min-height: 42px; font-size: 1.25rem; padding-bottom: 5px; }
+  .num::before, .num::after { bottom: 4px; height: 2px; }
   .num-count { font-size: .5rem; }
   .footer { display: none; }
 }

@@ -173,6 +173,7 @@
   const dims = { cell: 24, mini: 14, dpr: 1 };
   let sprites = {};
   let miniSprites = {};
+  let glows = {};
 
   /*
    * גודל הריבוע נקבע גם לפי הרוחב וגם לפי הגובה הפנוי: בטלפון הגובה הוא
@@ -200,6 +201,7 @@
 
     sprites = buildSprites(Math.round(cell * dims.dpr));
     miniSprites = buildSprites(Math.round(dims.mini * dims.dpr));
+    glows = buildGlows(Math.round(cell * dims.dpr));
     draw(performance.now());
   }
 
@@ -219,7 +221,23 @@
     return 'rgb(' + m(16) + ',' + m(8) + ',' + m(0) + ')';
   }
 
-  /** ריבוע עם שוליים משופעים — בהיר למעלה/שמאל, כהה למטה/ימין. */
+  /** מלבן מעוגל — עם נפילה למקרה שאין roundRect בדפדפן. */
+  function rrect(g, x, y, w, h, r) {
+    g.beginPath();
+    if (g.roundRect) { g.roundRect(x, y, w, h, r); return; }
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  /*
+   * מינו בסגנון "אבן חן": שפה כהה, פאה משופעת (בהירה למעלה, כהה למטה),
+   * פנים עם הדרגה וברק אליפטי בפינה. נבנה פעם אחת לכל צבע ולכל גודל —
+   * בלולאה רק מעתיקים תמונה, כך שאין עלות לכל פריים.
+   */
   function buildSprites(s) {
     const out = {};
     Object.keys(COLORS).forEach((k) => {
@@ -227,25 +245,63 @@
       const c = document.createElement('canvas');
       c.width = c.height = s;
       const g = c.getContext('2d');
-      const b = Math.max(2, Math.round(s * 0.14));
-      g.fillStyle = base;
+      const r = Math.max(1.5, s * 0.16);
+      const b = Math.max(1.5, Math.round(s * 0.12));
+      const p = Math.max(0.5, s * 0.03);
+
+      // שפה חיצונית כהה
+      g.fillStyle = shade(base, -0.45);
+      rrect(g, p, p, s - 2 * p, s - 2 * p, r);
+      g.fill();
+
+      // פאה: בהירה למעלה, כהה למטה
+      const bevel = g.createLinearGradient(0, 0, 0, s);
+      bevel.addColorStop(0, shade(base, 0.55));
+      bevel.addColorStop(0.5, shade(base, 0.05));
+      bevel.addColorStop(1, shade(base, -0.3));
+      g.fillStyle = bevel;
+      rrect(g, p + 1, p + 1, s - 2 * p - 2, s - 2 * p - 2, r * 0.85);
+      g.fill();
+
+      // פנים
+      const face = g.createLinearGradient(0, b, 0, s - b);
+      face.addColorStop(0, shade(base, 0.22));
+      face.addColorStop(1, shade(base, -0.06));
+      g.fillStyle = face;
+      rrect(g, b, b, s - 2 * b, s - 2 * b, r * 0.55);
+      g.fill();
+
+      // ברק
+      g.save();
+      rrect(g, b, b, s - 2 * b, s - 2 * b, r * 0.55);
+      g.clip();
+      const gl = g.createRadialGradient(s * 0.34, s * 0.26, 0, s * 0.34, s * 0.26, s * 0.42);
+      gl.addColorStop(0, 'rgba(255,255,255,.55)');
+      gl.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gl;
       g.fillRect(0, 0, s, s);
-      // שיפוע עליון ושמאלי
-      g.fillStyle = shade(base, 0.45);
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(s, 0); g.lineTo(s - b, b); g.lineTo(b, b); g.lineTo(b, s - b); g.lineTo(0, s); g.closePath(); g.fill();
-      // שיפוע תחתון וימני
-      g.fillStyle = shade(base, -0.35);
-      g.beginPath(); g.moveTo(s, s); g.lineTo(0, s); g.lineTo(b, s - b); g.lineTo(s - b, s - b); g.lineTo(s - b, b); g.lineTo(s, 0); g.closePath(); g.fill();
-      // פנים עם ברק עדין
-      const grad = g.createLinearGradient(0, b, 0, s - b);
-      grad.addColorStop(0, shade(base, 0.12));
-      grad.addColorStop(1, base);
-      g.fillStyle = grad;
-      g.fillRect(b, b, s - 2 * b, s - 2 * b);
-      // קו מפריד דק
-      g.strokeStyle = 'rgba(0,0,0,.35)';
-      g.lineWidth = 1;
-      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+      g.restore();
+
+      out[k] = c;
+    });
+    return out;
+  }
+
+  /*
+   * הילת ניאון לחלק הפעיל — ריבוע מטושטש בצבע החלק, פי 2 מהתא. גם היא
+   * נבנית מראש: shadowBlur בכל פריים היה יקר מדי לטלפון.
+   */
+  function buildGlows(s) {
+    const out = {};
+    Object.keys(COLORS).forEach((k) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = s * 2;
+      const g = c.getContext('2d');
+      g.shadowColor = COLORS[k];
+      g.shadowBlur = s * 0.55;
+      g.fillStyle = COLORS[k];
+      g.globalAlpha = 0.7;
+      g.fillRect(s * 0.6, s * 0.6, s * 0.8, s * 0.8);
       out[k] = c;
     });
     return out;
@@ -266,7 +322,7 @@
     if (state.shake > 0) ctx.translate(0, Math.round(state.shake * dims.dpr));
 
     /* רשת עדינה */
-    ctx.strokeStyle = 'rgba(255,255,255,.045)';
+    ctx.strokeStyle = 'rgba(150,170,255,.07)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 1; x < W; x++) { ctx.moveTo(x * S + 0.5, 0); ctx.lineTo(x * S + 0.5, ch); }
@@ -286,8 +342,12 @@
       const p = 1 - Math.max(0, g.clearing.t) / Tetris.CLEAR_DELAY;
       g.clearing.rows.forEach((y) => {
         const yy = (y - HIDDEN) * S;
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * (1 - p) + 0.15).toFixed(3) + ')';
+        const a = 0.9 * (1 - p) + 0.1;
         const w = cw * (1 - p * 0.9);
+        // הילה רחבה מאחורי פס האור — השורה "מתפוצצת" ולא רק נעלמת
+        ctx.fillStyle = 'rgba(160,200,255,' + (a * 0.35).toFixed(3) + ')';
+        ctx.fillRect(0, yy - S * 0.35 * (1 - p), cw, S * (1 + 0.7 * (1 - p)));
+        ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
         ctx.fillRect((cw - w) / 2, yy, w, S);
       });
     }
@@ -297,14 +357,16 @@
       const gh = g.ghost();
       if (gh.y !== g.active.y) {
         const col = COLORS[gh.type];
-        ctx.fillStyle = col + '26';
-        ctx.strokeStyle = col + 'aa';
-        ctx.lineWidth = Math.max(1, Math.round(S * 0.07));
+        ctx.fillStyle = col + '22';
+        ctx.strokeStyle = col + 'b0';
+        ctx.lineWidth = Math.max(1, Math.round(S * 0.06));
+        const i = ctx.lineWidth / 2 + S * 0.06;
         g.cells(gh).forEach(([x, y]) => {
           if (y < HIDDEN) return;
-          const px = x * S, py = (y - HIDDEN) * S, i = ctx.lineWidth / 2;
-          ctx.fillRect(px, py, S, S);
-          ctx.strokeRect(px + i, py + i, S - 2 * i, S - 2 * i);
+          const px = x * S, py = (y - HIDDEN) * S;
+          rrect(ctx, px + i, py + i, S - 2 * i, S - 2 * i, S * 0.14);
+          ctx.fill();
+          ctx.stroke();
         });
       }
     }
@@ -313,8 +375,16 @@
     if (g.active) {
       // לקראת נעילה החלק "מתעמעם" מעט — רמז לכמה זמן נשאר להחליק אותו
       const fade = g.grounded() ? 1 - Math.min(1, g.lockTimer / Tetris.LOCK_DELAY) * 0.35 : 1;
+      const cells = g.cells();
+      const glow = glows[g.active.type];
+      if (glow) {
+        ctx.globalAlpha = 0.5 * fade;
+        cells.forEach(([x, y]) => {
+          if (y >= HIDDEN) ctx.drawImage(glow, x * S - S / 2, (y - HIDDEN) * S - S / 2, S * 2, S * 2);
+        });
+      }
       ctx.globalAlpha = fade;
-      g.cells().forEach(([x, y]) => {
+      cells.forEach(([x, y]) => {
         if (y >= HIDDEN) ctx.drawImage(sprites[g.active.type], x * S, (y - HIDDEN) * S, S, S);
       });
       ctx.globalAlpha = 1;
