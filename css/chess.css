@@ -164,7 +164,10 @@
   pointer-events: none;
 }
 .ch-sq.is-last::before { background: var(--ch-last); }
-.ch-sq.is-sel::before { background: var(--ch-select); }
+.ch-sq.is-sel::before {
+  background: var(--ch-select);
+  box-shadow: inset 0 0 0 calc(var(--sq) * .05) rgba(255, 255, 255, .55);
+}
 .ch-sq.is-check::before {
   background: radial-gradient(circle, rgba(255, 0, 0, .9) 0%, rgba(231, 0, 0, .55) 35%, rgba(169, 0, 0, 0) 72%);
 }
