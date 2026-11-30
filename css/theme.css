@@ -874,3 +874,19 @@ a.logo:hover .logo-mark, a.logo:focus-visible .logo-mark { transform: rotate(0) 
 .help-body ul { margin: 0 0 9px; padding-inline-start: 18px; }
 .help-body li { margin-bottom: 3px; }
 .help-body b { color: var(--text); }
+
+/* ---------------------- סרגל עליון בטלפונים צרים ----------------------- */
+/* שם משחק בן שתי מילים ("בלוק בלאסט", "רמי קוב") נשבר לשתי שורות ליד
+   ארבעה כפתורים. בשורה אחת תמיד, ובמסך צר הכול מתכווץ מעט כדי להיכנס */
+.logo { white-space: nowrap; min-width: 0; }
+@media (max-width: 420px) {
+  .logo { font-size: 1.2rem; gap: 7px; }
+  .logo-mark { width: 26px; height: 26px; border-radius: 8px; }
+  .logo-back { width: 18px; height: 18px; }
+  .topbar-actions { gap: 5px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+}
+@media (max-width: 360px) {
+  .logo { font-size: 1.08rem; }
+  .icon-btn { width: 37px; height: 37px; }
+}

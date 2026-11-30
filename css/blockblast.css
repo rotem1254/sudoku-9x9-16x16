@@ -124,8 +124,11 @@
 
 /* סימון המקום בזמן גרירה — צל בצבע החלק */
 .cell.is-ghost {
-  background-color: color-mix(in srgb, var(--ghost-fill, #7f9cff) 50%, var(--bb-empty));
-  background-image: radial-gradient(70% 45% at 32% 22%, rgba(255, 255, 255, .25), transparent 70%);
+  background-color: var(--ghost-fill, #7f9cff);
+  background-image:
+    radial-gradient(70% 45% at 32% 22%, rgba(255, 255, 255, .35), transparent 70%),
+    linear-gradient(rgba(16, 22, 63, .2), rgba(16, 22, 63, .2));
+  opacity: .85;
   box-shadow:
     inset 0 0 0 2px color-mix(in srgb, var(--ghost-fill, #7f9cff) 85%, #fff),
     0 0 12px color-mix(in srgb, var(--ghost-fill, #7f9cff) 55%, transparent);

@@ -209,10 +209,11 @@
   /* --------------------------------------------------------------------- */
 
   function resize() {
-    const availW = el.stage.clientWidth || 360;
+    // פחות מסגרת העץ סביב הלוח (2 × 7px)
+    const availW = (el.stage.clientWidth || 360) - 14;
     const top = el.board.getBoundingClientRect().top + window.scrollY;
     // מתחת ללוח: שחקן, שורת מצב, כלים, רשימת מהלכים ופוטר
-    const below = 250;
+    const below = 268;
     const availH = window.innerHeight - top - below;
     const sq = Math.max(32, Math.min(72, Math.floor(Math.min(availW, Math.max(availH, 280)) / 8)));
     el.stage.style.setProperty('--sq', sq + 'px');

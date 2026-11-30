@@ -357,8 +357,8 @@
       const gh = g.ghost();
       if (gh.y !== g.active.y) {
         const col = COLORS[gh.type];
-        ctx.fillStyle = col + '22';
-        ctx.strokeStyle = col + 'b0';
+        ctx.fillStyle = col + '2e';
+        ctx.strokeStyle = col + 'e0';
         ctx.lineWidth = Math.max(1, Math.round(S * 0.06));
         const i = ctx.lineWidth / 2 + S * 0.06;
         g.cells(gh).forEach(([x, y]) => {
