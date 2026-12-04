@@ -35,7 +35,7 @@ const PAGES = fs
   .sort();
 
 /** תיקיות שאינן חלק מהאתר הפרוס. */
-const SKIP_DIRS = new Set(['.git', '.vercel', 'node_modules', 'tools', 'test']);
+const SKIP_DIRS = new Set(['.git', '.vercel', 'node_modules', 'tools', 'test', 'e2e']);
 
 /* --------------------------------------------------------------------- */
 

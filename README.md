@@ -96,6 +96,8 @@ sw.js                 עבודה ללא רשת
 404.html              דף "לא נמצא" — Vercel מגיש אותו לכל כתובת שלא קיימת
 og/                   תמונות 1200×630 לתצוגה מקדימה בוואטסאפ וברשתות
 test/                 בדיקות שרצות ב-Node
+e2e/                  בדיקות בדפדפן אמיתי (Playwright) — עם תלויות משלה
+.vercelignore         מה שלא עולה לשרת: README, docs, tools, test, e2e
 ```
 
 כל דף טוען קודם את `theme.css` ואחריו את גיליון המשחק שלו, כך שלכללי
@@ -177,6 +179,38 @@ node test/test-security.js
 
 כל הבדיקות רצות אוטומטית ב-GitHub Actions בכל push (`.github/workflows/test.yml`),
 יחד עם `node tools/bump-version.js --check`.
+
+### בדיקות בדפדפן (`e2e/`)
+
+בדיקות Node רואות את המנועים; הן לא רואות כפתור שלא מגיב, דף שלא נפתח
+בלי רשת או CSP שחוסם סקריפט. לכך יש Playwright, בתיקייה נפרדת עם
+`package.json` משלה — שורש האתר נשאר בלי תלויות ובלי שלב בנייה.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npx playwright test
+```
+
+`e2e/server.js` מחקה את Vercel: כתובות נקיות (הפניה 308 מ-`x.html`),
+דף 404, ואת **הכותרות מ-`vercel.json` עצמו** — כולל ה-CSP המחמיר של
+האתר הראשי. כך כל בדיקה רצה תחת אותה מדיניות כמו בייצור, ו-fixture משותף
+(`e2e/tests/fixtures.js`) מכשיל כל בדיקה שבה הייתה שגיאת JS, `console.error`,
+הפרת CSP או אזהרת כותרת.
+
+| קובץ | מה נבדק |
+|---|---|
+| `smoke.spec.js` | כל דף נפתח, כותרת אחת, אזור ראשי, אין גלילה לרוחב, `.html` מפנה לכתובת הנקייה, 404 |
+| `a11y.spec.js` | axe על כל הדפים, בהיר וכהה, וכל משחק עם חלון ההוראות פתוח |
+| `keyboard.spec.js` | סודוקו ושחמט במקלדת בלבד: Tab אחד ללוח, חצים, Home/End, מהלך שלם |
+| `daily.spec.js` | האתגר היומי מקצה לקצה: אותו לוח כמו ב-Node, פתרון, שיתוף, רצף |
+| `backup.spec.js` | גיבוי ← אובדן נתונים ← שחזור, וקובץ זר נדחה |
+| `offline.spec.js` | ביקור אחד, **כיבוי השרת**, וכל המשחקים נפתחים (בשתי צורות הכתובת) |
+| `update.spec.js` | פריסה מדומה: דף ישן מקבל "יש גרסה חדשה", דף חדש — לא |
+
+הבדיקות רצות בשני מכשירים (טלפון ומחשב), וב-CI כ-job נפרד; כשמשהו נכשל
+אפשר להוריד מה-run את הדוח ואת ה-trace של הכישלון.
 
 ---
 
@@ -390,6 +424,11 @@ node test/test-security.js
 כותרות לכל בקשה: `Content-Security-Policy`, `X-Content-Type-Options:
 nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`
 (בלי מצלמה, מיקרופון, מיקום) ו-`Strict-Transport-Security`.
+
+שני דברים הוצאו בכוונה, אחרי שבדיקות הדפדפן תפסו אותם:
+- `bluetooth` ב-`Permissions-Policy` — Chrome לא מכיר אותו ומדפיס אזהרה בכל דף.
+- `upgrade-insecure-requests` ב-CSP — בייצור הוא מיותר (HSTS כבר מכריח
+  HTTPS), ובשרת מקומי ב-http הוא שבר את התקנת ה-Service Worker.
 
 ה-CSP מתיר רק קוד מהאתר עצמו: **אין סקריפטים inline ואין `on…=""`**,
 וזו ההגנה העיקרית מפני הזרקת קוד. לכן הסקריפט של המרכז נמצא ב-`js/hub.js`
