@@ -1,0 +1,18 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Asset versions are in sync
+        run: node tools/bump-version.js --check
+      - name: Unit tests
+        run: |
+          set -e
+          for f in test/*.js; do echo "== $f"; node "$f" > /dev/null; done

@@ -1,13 +1,13 @@
 {
   "name": "מרכז המשחקים",
   "short_name": "משחקים",
-  "description": "מרכז משחקים בדפדפן — סודוקו 9×9 ו-16×16, סוליטר קלונדייק, רמי קוב ובלוק בלאסט. בלי התקנה ובלי חשבון.",
+  "description": "13 משחקים בדפדפן — סודוקו, סוליטר, רמי קוב, בלוק בלאסט, 2048, באבלס, מהג׳ונג, טטריס, סנייק, שחמט, בלאקג׳ק, פוקר ושש-בש. בלי התקנה, בלי חשבון, עובד גם בלי אינטרנט.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#eef0f7",
   "theme_color": "#16181d",
   "categories": [
@@ -38,6 +38,25 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "id": "./",
+  "shortcuts": [
+    {
+      "name": "סודוקו",
+      "url": "./sudoku.html"
+    },
+    {
+      "name": "סוליטר",
+      "url": "./solitaire.html"
+    },
+    {
+      "name": "בלוק בלאסט",
+      "url": "./blockblast.html"
+    },
+    {
+      "name": "שחמט",
+      "url": "./chess.html"
     }
   ]
 }

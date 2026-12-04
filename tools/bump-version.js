@@ -39,21 +39,41 @@ const SKIP_DIRS = new Set(['.git', '.vercel', 'node_modules', 'tools', 'test']);
 
 /* --------------------------------------------------------------------- */
 
-/** אוסף רקורסיבית את כל נכסי האתר, בנתיבים יחסיים עם קו נטוי קדימה. */
-function collectAssets(dir, out, base) {
+/** נכס אתר = קובץ בסיומת מוכרת, מחוץ לתיקיות שאינן נפרסות. */
+const isAsset = (rel) =>
+  rel !== 'sw.js' && // sw.js מנוהל ע"י הדפדפן ואינו נטען עם ?v=
+  !rel.split('/').some((part) => part.startsWith('.') || SKIP_DIRS.has(part)) &&
+  /\.(css|js|svg|png|webmanifest|woff2)$/.test(rel);
+
+/**
+ * רשימת הנכסים לקוחה מ-git ולא מסריקת הדיסק. סריקת דיסק אספה גם קבצים
+ * שב-.gitignore (צילום מסך זמני בשם light.png נכנס כך ל-PRECACHE ולגרסה
+ * הכוללת), כלומר ה-hash היה תלוי במחשב שהריץ את הסקריפט ולא בתוכן המאגר.
+ * בלי git (עותק שהורד כ-zip) חוזרים לסריקת הדיסק.
+ */
+function collectAssets() {
+  try {
+    const out = require('child_process').execFileSync(
+      'git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    return out.split('\0').filter(Boolean)
+      .filter((rel) => fs.existsSync(path.join(ROOT, rel)))
+      .filter(isAsset);
+  } catch (e) {
+    return walk(ROOT, [], '').filter(isAsset);
+  }
+}
+
+function walk(dir, out, base) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
-    const abs = path.join(dir, entry.name);
     const rel = base ? base + '/' + entry.name : entry.name;
-
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      collectAssets(abs, out, rel);
-      continue;
+      if (!SKIP_DIRS.has(entry.name)) walk(path.join(dir, entry.name), out, rel);
+    } else {
+      out.push(rel);
     }
-    // sw.js מנוהל ע"י הדפדפן ואינו נטען עם ?v=
-    if (rel === 'sw.js') continue;
-    if (/\.(css|js|svg|png|webmanifest|woff2)$/.test(entry.name)) out.push(rel);
   }
   return out;
 }
@@ -63,7 +83,7 @@ const hashOf = (rel) =>
 
 /* --------------------------------------------------------------------- */
 
-const assets = collectAssets(ROOT, [], '').sort();
+const assets = collectAssets().sort();
 const hashes = new Map(assets.map((a) => [a, hashOf(a)]));
 
 /** גרסה כוללת — משתנה אם *משהו* השתנה. משמשת כשם המטמון ב-sw.js. */
@@ -106,9 +126,14 @@ let sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 
 sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${globalVersion}';`);
 
-// PRECACHE נבנה מהקבצים שקיימים בפועל. הנתיבים נשארים ללא ?v= בכוונה:
-// ה-fetch handler משווה עם ignoreSearch, ולכן בקשה מגורסת מוצאת אותם.
-const precache = ['./'].concat(PAGES).concat(assets);
+// PRECACHE נבנה מהקבצים שקיימים בפועל. נכסים נשמרים בכתובת המגורסת
+// בדיוק כפי שהדפים מבקשים אותם (?v=hash): ה-fetch handler משווה כתובת
+// מגורסת במדויק, ולכן רשומה בלי ?v= לא הייתה נמצאת כשאין רשת — ודף שלא
+// ביקרו בו קודם נטען בלי CSS ו-JS. בקשה בלי ?v= (גופנים מתוך CSS,
+// אייקונים מה-manifest) מוצאת אותם בכל זאת, כי שם ההשוואה היא ignoreSearch.
+const precache = ['./']
+  .concat(PAGES)
+  .concat(assets.map((a) => a + '?v=' + hashes.get(a)));
 const list = precache.map((p) => `  '${p}',`).join('\n');
 sw = sw.replace(/const PRECACHE = \[[\s\S]*?\n\];/, `const PRECACHE = [\n${list}\n];`);
 

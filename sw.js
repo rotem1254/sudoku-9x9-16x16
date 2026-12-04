@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = 'b0060ae2';
+const VERSION = '3fe71c54';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -38,77 +38,132 @@ const PRECACHE = [
   'solitaire.html',
   'sudoku.html',
   'tetris.html',
-  'css/2048.css',
-  'css/backgammon.css',
-  'css/blackjack.css',
-  'css/blockblast.css',
-  'css/bubbles.css',
-  'css/cards.css',
-  'css/chess.css',
-  'css/hub.css',
-  'css/mahjong.css',
-  'css/poker.css',
-  'css/rummikub.css',
-  'css/snake.css',
-  'css/solitaire.css',
-  'css/sudoku.css',
-  'css/tetris.css',
-  'css/theme.css',
-  'fonts/rubik-hebrew.woff2',
-  'fonts/rubik-latin.woff2',
-  'icon.svg',
-  'icons/apple-touch-icon.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'js/2048/engine.js',
-  'js/2048/ui.js',
-  'js/announce.js',
-  'js/backgammon/ai.js',
-  'js/backgammon/engine.js',
-  'js/backgammon/ui.js',
-  'js/backgammon/weights.js',
-  'js/blackjack/engine.js',
-  'js/blackjack/ui.js',
-  'js/blockblast/deal.js',
-  'js/blockblast/engine.js',
-  'js/blockblast/game.js',
-  'js/blockblast/ui.js',
-  'js/bubbles/engine.js',
-  'js/bubbles/ui.js',
-  'js/chess/ai.js',
-  'js/chess/engine.js',
-  'js/chess/pieces.js',
-  'js/chess/ui.js',
-  'js/core.js',
-  'js/game.js',
-  'js/haptics.js',
-  'js/howto.js',
-  'js/mahjong/engine.js',
-  'js/mahjong/faces.js',
-  'js/mahjong/ui.js',
-  'js/modal.js',
-  'js/playing-cards.js',
-  'js/poker/ai.js',
-  'js/poker/engine.js',
-  'js/poker/ui.js',
-  'js/rummikub/ai.js',
-  'js/rummikub/engine.js',
-  'js/rummikub/ui.js',
-  'js/snake/engine.js',
-  'js/snake/ui.js',
-  'js/solitaire/engine.js',
-  'js/solitaire/ui.js',
-  'js/sound.js',
-  'js/storage.js',
-  'js/sw-register.js',
-  'js/table-fx.js',
-  'js/tetris/engine.js',
-  'js/tetris/ui.js',
-  'js/ui-math.js',
-  'js/ui.js',
-  'light.png',
-  'manifest.webmanifest',
+  'css/2048.css?v=59310f13',
+  'css/backgammon.css?v=908de26f',
+  'css/blackjack.css?v=d7831998',
+  'css/blockblast.css?v=e7c2ba4c',
+  'css/bubbles.css?v=02fd01c0',
+  'css/cards.css?v=b851b26c',
+  'css/chess.css?v=77113ccc',
+  'css/hub.css?v=1fdd91ca',
+  'css/mahjong.css?v=1fdc6230',
+  'css/poker.css?v=e180a74c',
+  'css/rummikub.css?v=e664588b',
+  'css/snake.css?v=a97fd242',
+  'css/solitaire.css?v=b7888636',
+  'css/sudoku.css?v=805dee5b',
+  'css/tetris.css?v=c5f994f5',
+  'css/theme.css?v=e00fcd10',
+  'fonts/rubik-hebrew.woff2?v=197b6dbe',
+  'fonts/rubik-latin.woff2?v=691cd1d9',
+  'icon.svg?v=eb3fe95c',
+  'icons/apple-touch-icon.png?v=33891005',
+  'icons/icon-192.png?v=48c69b72',
+  'icons/icon-512.png?v=51f0a16d',
+  'js/2048/engine.js?v=941fe738',
+  'js/2048/ui.js?v=8759ba08',
+  'js/announce.js?v=b637ed5a',
+  'js/backgammon/ai.js?v=175a186e',
+  'js/backgammon/engine.js?v=7beee2ea',
+  'js/backgammon/ui.js?v=c2ace174',
+  'js/backgammon/weights.js?v=de5b6701',
+  'js/blackjack/engine.js?v=599fe742',
+  'js/blackjack/ui.js?v=fd755d6d',
+  'js/blockblast/deal.js?v=55be3462',
+  'js/blockblast/engine.js?v=9ded3782',
+  'js/blockblast/game.js?v=06d25d56',
+  'js/blockblast/ui.js?v=a03e4962',
+  'js/bubbles/engine.js?v=a1c48430',
+  'js/bubbles/ui.js?v=e7259aeb',
+  'js/chess/ai.js?v=21a350b3',
+  'js/chess/engine.js?v=c262cc20',
+  'js/chess/pieces.js?v=df0c40b3',
+  'js/chess/ui.js?v=9e483bc5',
+  'js/core.js?v=ad6e8096',
+  'js/game.js?v=452e3a4a',
+  'js/haptics.js?v=88d431f4',
+  'js/howto.js?v=1ebd845d',
+  'js/mahjong/engine.js?v=4cdc70a1',
+  'js/mahjong/faces.js?v=de8a2f34',
+  'js/mahjong/ui.js?v=07580406',
+  'js/modal.js?v=66375e94',
+  'js/playing-cards.js?v=4161f8e5',
+  'js/poker/ai.js?v=806a8418',
+  'js/poker/engine.js?v=7f031ddc',
+  'js/poker/ui.js?v=5abecb66',
+  'js/rummikub/ai.js?v=142cd4fb',
+  'js/rummikub/engine.js?v=7ef412bd',
+  'js/rummikub/ui.js?v=7a88060c',
+  'js/snake/engine.js?v=466a4e16',
+  'js/snake/ui.js?v=b5262de4',
+  'js/solitaire/engine.js?v=028d9eef',
+  'js/solitaire/ui.js?v=f9ae1aca',
+  'js/sound.js?v=9f3fcaa6',
+  'js/storage.js?v=f122e7d0',
+  'js/sw-register.js?v=89122463',
+  'js/table-fx.js?v=b7942b8f',
+  'js/tetris/engine.js?v=c1343ef4',
+  'js/tetris/ui.js?v=c1f92a5f',
+  'js/ui-math.js?v=28bacf43',
+  'js/ui.js?v=74dc7277',
+  'manifest.webmanifest?v=13a3ee58',
 ];
+
+/* ------------------------------ דפים ------------------------------ *
+ * Vercel מוגדר עם cleanUrls, ולכן sudoku.html מחזיר 308 אל /sudoku.
+ * שתי בעיות נבעו מזה, ויחד הן שברו לגמרי עבודה ללא רשת בכל משחק:
+ *
+ *   1. cache.add() עוקב אחרי ההפניה ושומר תגובה שדגל redirected שלה דלוק.
+ *      דפדפן מסרב להציג תגובה כזו לניווט ("a redirected response was used
+ *      for a request whose redirect mode is not follow") — ERR_FAILED.
+ *   2. אחרי ההפניה הדף נטען בכתובת /sudoku, שלא הייתה במטמון כלל.
+ *
+ * לכן כל דף נשמר כתגובה "נקייה" (גוף וכותרות בלבד, בלי היסטוריית
+ * הפניות), ותחת שני השמות: sudoku.html וגם sudoku.
+ * ------------------------------------------------------------------- */
+
+const isPage = (url) => url === './' || url.endsWith('.html');
+
+/** השם השני של אותו דף: sudoku.html <-> sudoku, index.html <-> /. */
+function aliasOf(href) {
+  const u = new URL(href, self.location.href);
+  u.search = '';
+  if (u.pathname.endsWith('/index.html')) u.pathname = u.pathname.slice(0, -'index.html'.length);
+  else if (u.pathname.endsWith('/')) u.pathname += 'index.html';
+  else if (u.pathname.endsWith('.html')) u.pathname = u.pathname.slice(0, -'.html'.length);
+  else if (!/\.[a-z0-9]+$/i.test(u.pathname)) u.pathname += '.html';
+  else return null;
+  return u.href;
+}
+
+/** תגובה שמותר להגיש לניווט: בלי redirected, בלי opaqueredirect. */
+async function cleanPage(res) {
+  if (!res || !res.ok || res.type === 'opaqueredirect') return null;
+  if (!res.redirected) return res;
+  return new Response(await res.blob(), {
+    status: 200,
+    statusText: 'OK',
+    headers: res.headers,
+  });
+}
+
+async function storePage(cache, href, res) {
+  const clean = await cleanPage(res);
+  if (!clean) return;
+  const alias = aliasOf(href);
+  const url = new URL(href, self.location.href);
+  url.search = '';
+  await cache.put(url.href, clean.clone());
+  if (alias) await cache.put(alias, clean.clone());
+}
+
+async function matchPage(href) {
+  const hit =
+    (await caches.match(href, { ignoreSearch: true })) ||
+    (aliasOf(href) && (await caches.match(aliasOf(href), { ignoreSearch: true })));
+  // רשומה ישנה שנשמרה עם redirected עדיין לא ניתנת להגשה — מנקים בדרך
+  return (await cleanPage(hit)) || (await caches.match('index.html', { ignoreSearch: true }));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -117,9 +172,13 @@ self.addEventListener('install', (event) => {
       // addAll נכשל כולו אם קובץ בודד נכשל, ולכן כל אחד נשמר בנפרד
       .then((cache) =>
         Promise.all(
-          PRECACHE.map((url) =>
-            cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
-          )
+          PRECACHE.map((url) => {
+            const req = new Request(url, { cache: 'reload' });
+            if (!isPage(url)) return cache.add(req).catch(() => {});
+            return fetch(req)
+              .then((res) => storePage(cache, req.url, res))
+              .catch(() => {});
+          })
         )
       )
       .then(() => self.skipWaiting())
@@ -149,15 +208,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
+          // 308 של cleanUrls מגיע כאן כ-opaqueredirect — הדפדפן ממשיך
+          // אליו בעצמו, ואין מה לשמור. הדף עצמו נשמר כשהניווט מגיע אליו.
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          caches.open(CACHE).then((c) => storePage(c, req.url, copy)).catch(() => {});
           return res;
         })
-        .catch(() =>
-          caches
-            .match(req, { ignoreSearch: true })
-            .then((hit) => hit || caches.match('index.html', { ignoreSearch: true }))
-        )
+        .catch(() => matchPage(req.url))
     );
     return;
   }
@@ -186,7 +243,9 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => hit);
+        // בלי רשת ובלי התאמה מדויקת: עדיף הגרסה השמורה של אותו קובץ
+        // מאשר דף שבור בלי CSS או JS
+        .catch(() => hit || caches.match(req, { ignoreSearch: true }));
 
       return hit || network;
     })
