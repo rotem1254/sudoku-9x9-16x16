@@ -9,6 +9,7 @@ const path = require('path');
 require(path.join(__dirname, '..', 'js', 'rummikub', 'engine.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'solver.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'ai.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'moves.js'));
 
 const Rummikub = globalThis.Rummikub;
 const T = globalThis.RummikubTiles;
@@ -923,6 +924,83 @@ check('שולחן שאי אפשר לסדר מחזיר null', S.solve([t(0, 1), t
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   console.log(`    (שולחן של ${flat.length} אבנים, יד של ${hand.length}: ${ms.toFixed(1)}ms)`);
   check('שולחן מלא נפתר בפחות מ-500ms', ms < 500 && solutionOk(r, flat, hand));
+}
+
+/* --------------------------------------------------------------------- */
+
+section('הזזת אבנים — אחת או כמה יחד (moves.js)');
+
+{
+  const M = globalThis.RummikubMoves;
+  const R = (i, tile) => ({ from: 'rack', setIndex: -1, tileIndex: i, tile });
+  const S = (si, ti, tile) => ({ from: 'table', setIndex: si, tileIndex: ti, tile });
+  const a = t(1, 3), b = t(1, 4), c = t(1, 5), x = t(0, 9), y = t(2, 9), z = t(3, 9);
+
+  // שלוש אבנים מהמגש לצירוף חדש בבת אחת
+  {
+    const work = { table: [], rack: [x, a, y, b, c], fresh: [] };
+    const r = M.apply(work, [R(4, c), R(1, a), R(3, b)], { kind: 'new' });
+    check('שלוש אבנים יוצאות לצירוף חדש אחד', r.ok && r.table.length === 1 && r.table[0].join() === [a, b, c].join());
+    check('המגש נשאר עם השאר, בסדר המקורי', r.rack.join() === [x, y].join());
+    check('שלושתן מסומנות כטריות', r.fresh.length === 3);
+    check('המצב המקורי לא השתנה', work.rack.length === 5 && !work.table.length);
+  }
+
+  // שתיים מהמגש לאמצע צירוף קיים
+  {
+    const work = { table: [[a, c]], rack: [b, x], fresh: [] };
+    const r = M.apply(work, [R(0, b)], { kind: 'set', setIndex: 0, insertAt: 1 });
+    check('אבן נכנסת בדיוק למקום שסומן', r.ok && r.table[0].join() === [a, b, c].join());
+  }
+
+  // הזזה בתוך אותו צירוף: insertAt נספר בין האבנים שנשארות
+  {
+    const work = { table: [[a, b, c, x]], rack: [], fresh: [] };
+    // מזיזים את a אחרי c: בין הנשארות [b,c,x] זה מקום 2
+    const r = M.apply(work, [S(0, 0, a)], { kind: 'set', setIndex: 0, insertAt: 2 });
+    check('הזזה ימינה בתוך צירוף נוחתת במקום הנכון', r.ok && r.table[0].join() === [b, c, a, x].join());
+    const same = M.apply(work, [S(0, 1, b)], { kind: 'set', setIndex: 0, insertAt: 1 });
+    check('הזזה למקום שבו האבן כבר נמצאת אינה מהלך', !same.ok && same.reason === 'noop');
+  }
+
+  // מקבוצה בשולחן ומהמגש יחד, וצירוף המקור שהתרוקן נעלם
+  {
+    const work = { table: [[x], [y, z, t(1, 9)]], rack: [a], fresh: [x] };
+    const r = M.apply(work, [S(0, 0, x), R(0, a)], { kind: 'set', setIndex: 1 });
+    check('צירוף שהתרוקן נמחק, והיעד שאחריו מתעדכן', r.ok && r.table.length === 1 && r.table[0].length === 5);
+    check('רק האבן מהמגש נוספה לטריות', r.fresh.filter((v) => v === a).length === 1 && r.fresh.length === 2);
+  }
+
+  // החזרה למגש — רק אם כל האבנים הונחו בתור הזה
+  {
+    const work = { table: [[a, b, c]], rack: [x], fresh: [a, b] };
+    const bad = M.apply(work, [S(0, 0, a), S(0, 2, c)], { kind: 'rack' });
+    check('אי אפשר להחזיר למגש אם אחת לא טרייה', !bad.ok && bad.reason === 'not-fresh');
+    const good = M.apply(work, [S(0, 0, a), S(0, 1, b)], { kind: 'rack', insertAt: 0 });
+    check('שתי אבנים טריות חוזרות למגש, לתחילתו', good.ok && good.rack.join() === [a, b, x].join() && good.table[0].join() === [c].join());
+    check('והן כבר לא טריות', good.ok && good.fresh.length === 0);
+  }
+
+  // שני ג'וקרים טריים חוזרים למגש — הטריות היא multiset
+  {
+    const work = { table: [[J, a, J]], rack: [], fresh: [J, J] };
+    const r = M.apply(work, [S(0, 0, J), S(0, 2, J)], { kind: 'rack' });
+    check("שני ג'וקרים טריים חוזרים יחד", r.ok && r.rack.length === 2 && r.fresh.length === 0);
+  }
+
+  // כל האבנים של צירוף היעד זזות — נוצר צירוף חדש במקום להיעלם
+  {
+    const work = { table: [[a, b]], rack: [c], fresh: [] };
+    const r = M.apply(work, [S(0, 0, a), S(0, 1, b), R(0, c)], { kind: 'set', setIndex: 0 });
+    check('יעד שהתרוקן הופך לצירוף חדש', r.ok && r.table.length === 1 && r.table[0].join() === [a, b, c].join());
+  }
+
+  check('בלי אבנים — אין מהלך', !M.apply({ table: [], rack: [a], fresh: [] }, [], { kind: 'new' }).ok);
+  {
+    const work = { table: [], rack: [a, b], fresh: [] };
+    const r = M.apply(work, [R(0, a), R(0, a)], { kind: 'new' });
+    check('אבן שנבחרה פעמיים זזה פעם אחת', r.ok && r.table[0].length === 1 && r.rack.length === 1);
+  }
 }
 
 console.log(`\n${passed} עברו, ${failed} נכשלו`);

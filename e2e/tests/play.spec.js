@@ -10,8 +10,10 @@
 
 const { test, expect } = require('./fixtures');
 
+/* עכבר וגלגלת — במחשב. מה שבודק מגע ("במגע" בשם) — בטלפון בלבד */
 test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== 'desktop', 'עכבר וגלגלת — במחשב');
+  const touch = info.title.includes('במגע');
+  test.skip(info.project.name !== (touch ? 'mobile' : 'desktop'), touch ? 'מגע — בטלפון' : 'עכבר וגלגלת — במחשב');
 });
 
 /** ה-scale וההזזה של שכבת הלוח, מתוך ה-transform שהזום כותב */
@@ -121,6 +123,105 @@ test('רמי קוב: גרירה מהמגש לשולחן, בתוך המגש, וב
   await rack.nth(5).click();
   await expect(page.locator('#rack .is-selected')).toHaveCount(1);
   await expect(rack.nth(5)).toHaveClass(/is-selected/);
+});
+
+test('רמי קוב: כמה אבנים יחד — Ctrl+קליק, לחיצה ארוכה, גרירה של כולן', async ({ page }) => {
+  await page.goto('/rummikub');
+  const rack = page.locator('#rack .tile');
+  await expect(rack).toHaveCount(14);
+  const ids = async (...idx) => Promise.all(idx.map((i) => rack.nth(i).getAttribute('data-tile')));
+
+  // Ctrl+קליק מוסיף לבחירה, ו-Ctrl+קליק שני מוריד
+  await rack.nth(1).click();
+  await rack.nth(4).click({ modifiers: ['Control'] });
+  await rack.nth(7).click({ modifiers: ['Control'] });
+  await expect(page.locator('#rack .is-selected')).toHaveCount(3);
+  await rack.nth(7).click({ modifiers: ['Control'] });
+  await expect(page.locator('#rack .is-selected')).toHaveCount(2);
+
+  // לחיצה ארוכה מוסיפה, וה-click שבסופה לא מבטל אותה
+  const held = rack.nth(10);
+  const hb = await held.boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(650);
+  await page.mouse.up();
+  await expect(page.locator('#rack .is-selected')).toHaveCount(3);
+
+  // גרירה של אחת הנבחרות לוקחת את שלושתן לצירוף חדש
+  const picked = (await ids(1, 4, 10)).sort().join();
+  const from = await rack.nth(4).boundingBox();
+  const to = await page.locator('#table').boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(from.x + from.width / 2 + ((to.x + to.width / 2 - from.x - from.width / 2) * i) / 8,
+      from.y + from.height / 2 + ((to.y + to.height / 2 - from.y - from.height / 2) * i) / 8);
+  }
+  await expect(page.locator('.drag-ghost .tile')).toHaveCount(3);
+  await expect(page.locator('.drag-count')).toHaveText('3');
+  await expect(page.locator('#rack .tile.is-dragging')).toHaveCount(3);
+  await page.mouse.up();
+
+  await expect(page.locator('.drag-ghost')).toHaveCount(0);
+  await expect(page.locator('#table .set')).toHaveCount(1);
+  const onTable = await page.locator('#table .tile').evaluateAll((ts) => ts.map((t) => t.dataset.tile).sort().join());
+  expect(onTable).toBe(picked);
+  await expect(rack).toHaveCount(11);
+  await expect(page.locator('#table .tile.is-fresh')).toHaveCount(3);
+
+  // ביטול אחד מחזיר את שלושתן
+  await page.locator('[data-action="undo"]').click();
+  await expect(rack).toHaveCount(14);
+  await expect(page.locator('#table .tile')).toHaveCount(0);
+
+  // במקלדת: Shift+Enter מוסיף לבחירה, N מניח את כולן כצירוף חדש
+  await page.locator('#table').click({ position: { x: 5, y: 5 } }); // פוקוס על הדף, בלי בחירה
+  await page.keyboard.press('ArrowLeft'); // מדליק את הסמן
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+Enter');
+  await expect(page.locator('#rack .is-selected')).toHaveCount(2);
+  await page.keyboard.press('n');
+  await expect(page.locator('#table .tile')).toHaveCount(2);
+  await expect(rack).toHaveCount(12);
+});
+
+/*
+ * במגע אין Ctrl: לחיצה ארוכה היא הדרך להוסיף לבחירה. page.mouse לא מדמה
+ * את זה (pointerType הוא mouse), ולכן אירועי מגע אמיתיים דרך CDP. הבדיקה
+ * הזו תפסה באג: ה-click שאחרי לחיצה ארוכה הגיע לפעמים אחרי ה-setTimeout(0)
+ * שהיה אמור לבלוע אותו, וביטל את הבחירה
+ */
+test('רמי קוב במגע: שלוש לחיצות ארוכות וגרירה אחת', async ({ page, context }) => {
+  await page.goto('/rummikub');
+  const rack = page.locator('#rack .tile');
+  await expect(rack).toHaveCount(14);
+  const cdp = await context.newCDPSession(page);
+  const center = async (loc) => {
+    const r = await loc.boundingBox();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+
+  for (const i of [2, 5, 9]) {
+    await touch('touchStart', await center(rack.nth(i)));
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator('#rack .is-selected')).toHaveCount(3);
+
+  const p = await center(rack.nth(5));
+  const tb = await page.locator('#table').boundingBox();
+  const q = { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 };
+  await touch('touchStart', p);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', { x: p.x + ((q.x - p.x) * i) / 10, y: p.y + ((q.y - p.y) * i) / 10 });
+  await expect(page.locator('.drag-ghost .tile')).toHaveCount(3);
+  await touch('touchEnd');
+
+  await expect(page.locator('#table .tile')).toHaveCount(3);
+  await expect(rack).toHaveCount(11);
 });
 
 test('שש-בש: הלוח נבנה לפי הגודל, והאבנים בתוכו', async ({ page }) => {

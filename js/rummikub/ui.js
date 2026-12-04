@@ -746,12 +746,37 @@
     return true;
   }
 
+  /*
+   * הבחירה היא *רשימה* של אבנים. הקשה רגילה בוחרת אבן אחת, כמו תמיד;
+   * Ctrl/Shift+קליק, לחיצה ארוכה במגע או Shift+Enter מוסיפים אבן לבחירה
+   * (או מורידים אותה). את כל הנבחרות מזיזים יחד — בגרירה של אחת מהן או
+   * בהקשה על יעד
+   */
+  const sameSrc = (a, b) => a.from === b.from && a.setIndex === b.setIndex && a.tileIndex === b.tileIndex;
+
   function isSelected(from, setIndex, tileIndex) {
     const sel = state.selection;
-    return !!sel && sel.from === from && sel.setIndex === setIndex && sel.tileIndex === tileIndex;
+    return !!sel && sel.some((s) => sameSrc(s, { from, setIndex, tileIndex }));
   }
 
   const clearSelection = () => { state.selection = null; };
+
+  /** מוסיף אבן לבחירה, או מוריד אותה אם כבר נבחרה */
+  function toggleSelected(src) {
+    const sel = state.selection || [];
+    const rest = sel.filter((s) => !sameSrc(s, src));
+    state.selection = rest.length === sel.length ? sel.concat([src]) : rest;
+    if (!state.selection.length) state.selection = null;
+    const n = state.selection ? state.selection.length : 0;
+    say(n ? (n === 1 ? 'אבן אחת נבחרה' : n + ' אבנים נבחרו') : 'הבחירה בוטלה');
+  }
+
+  /** אלמנט ה-DOM של אבן לפי מיקומה */
+  function nodeOf(src) {
+    return src.from === 'rack'
+      ? el.rack.querySelector('.tile[data-rack="' + src.tileIndex + '"]')
+      : el.table.querySelector('.tile[data-set="' + src.setIndex + '"][data-index="' + src.tileIndex + '"]');
+  }
 
   /** רטט קצר — המשוב שגורם להנחה להרגיש פיזית. */
   /** רעידה קצרה על אלמנט — משוב דחייה שלא תלוי ברטט. */
@@ -782,88 +807,55 @@
    * @param {{kind:string,setIndex:number,insertAt:number}} dst
    * @returns {boolean}
    */
-  function applyMove(src, dst) {
-    if (!src || !dst) return false;
+  function applyMove(srcOrList, dst) {
+    if (!srcOrList || !dst) return false;
+    const srcs = Array.isArray(srcOrList) ? srcOrList : [srcOrList];
 
-    // החזרה למגש מותרת רק לאבנים שהנחנו בתור הזה
-    if (dst.kind === 'rack' && src.from === 'table' && !state.freshTiles.includes(src.tile)) {
-      toast('אפשר להחזיר רק אבנים שהנחת בתור הזה');
+    // החישוב עצמו ב-moves.js, בלי DOM ועם בדיקות יחידה
+    const res = window.RummikubMoves.apply(
+      { table: state.workTable, rack: state.workRack, fresh: state.freshTiles }, srcs, dst);
+    if (!res.ok) {
+      if (res.reason === 'not-fresh') {
+        toast(srcs.length > 1
+          ? 'אפשר להחזיר למגש רק אבנים שהנחת בתור הזה'
+          : 'אפשר להחזיר רק אבנים שהנחת בתור הזה');
+      }
       return false;
-    }
-    // הזזה בדיוק למקום שממנו באנו אינה שינוי
-    if (dst.kind === 'set' && src.from === 'table' && dst.setIndex === src.setIndex) {
-      const at = dst.insertAt;
-      if (at === src.tileIndex || at === src.tileIndex + 1) return false;
     }
 
     pushUndo();
-
-    /* --- הסרה מהמקור --- */
-    let removedSet = -1;
-    if (src.from === 'rack') {
-      state.workRack.splice(src.tileIndex, 1);
-    } else {
-      const set = state.workTable[src.setIndex];
-      set.splice(src.tileIndex, 1);
-      if (!set.length) {
-        state.workTable.splice(src.setIndex, 1);
-        removedSet = src.setIndex;
-      }
-    }
-
-    /* --- הכנסה ליעד --- */
-    if (dst.kind === 'rack') {
-      const at = dst.insertAt == null ? state.workRack.length : dst.insertAt;
-      state.workRack.splice(Math.min(at, state.workRack.length), 0, src.tile);
-      const fi = state.freshTiles.indexOf(src.tile);
-      if (fi >= 0) state.freshTiles.splice(fi, 1);
-    } else if (dst.kind === 'new') {
-      state.workTable.push([src.tile]);
-      if (src.from === 'rack') state.freshTiles.push(src.tile);
-    } else {
-      // מחיקת צירוף המקור מזיזה אחורה כל מה שאחריו
-      let idx = dst.setIndex;
-      if (removedSet >= 0 && removedSet < idx) idx--;
-      const set = state.workTable[idx];
-      if (!set) {
-        state.workTable.push([src.tile]);
-      } else {
-        let at = dst.insertAt == null ? set.length : dst.insertAt;
-        // ההסרה מאותו צירוף מזיזה גם את נקודת ההכנסה
-        if (src.from === 'table' && idx === src.setIndex && at > src.tileIndex) at--;
-        set.splice(Math.min(Math.max(at, 0), set.length), 0, src.tile);
-      }
-      if (src.from === 'rack') state.freshTiles.push(src.tile);
-    }
+    state.workRack = res.rack;
+    state.freshTiles = res.fresh;
 
     /*
      * ברגע שצירוף נהיה חוקי הוא נכנס לסדר מעצמו. זה קורה כאן ולא בזמן
      * הציור, כי הסדר הוא של הנתונים עצמם — אחרת האינדקסים שהגרירה
      * עובדת מולם היו מתייחסים למשהו אחר ממה שרואים
      */
-    state.workTable = tidy(state.workTable);
+    state.workTable = tidy(res.table);
 
     clearSelection();
 
     /*
      * שתי תחושות שונות בכוונה: הנחה רגילה היא נקישה קלה, אבל אבן
      * שסגרה צירוף חוקי מקבלת פעימה כפולה. היד יודעת שהצירוף נסגר עוד
-     * לפני שהעין הספיקה לבדוק
-     */
-    /*
-     * מאתרים את הצירוף שקיבל את האבן לפי האבן עצמה ולא לפי dst.setIndex —
+     * לפני שהעין הספיקה לבדוק.
+     *
+     * מאתרים את הצירוף שקיבל את האבנים לפי האבן עצמה ולא לפי האינדקס —
      * הסידור וההסרה מהמקור עשויים להזיז אינדקסים, אבל האבן היא היא.
-     * אם הצירוף הפך חוקי, מסמנים אותו להבהוב ירוק קצר: משוב חד־משמעי
-     * ש"נסגר", חוץ מהפעימה המישושית
+     * אם הצירוף הפך חוקי, הוא מהבהב בירוק
      */
     let flashIdx = -1;
-    for (let i = 0; i < state.workTable.length; i++) {
-      if (state.workTable[i].includes(src.tile)) {
-        if (T.isValidSet(state.workTable[i])) flashIdx = i;
-        break;
+    if (dst.kind !== 'rack') {
+      for (let i = 0; i < state.workTable.length; i++) {
+        if (state.workTable[i].includes(res.moved[0])) {
+          if (T.isValidSet(state.workTable[i])) flashIdx = i;
+          break;
+        }
       }
     }
     feel(flashIdx >= 0 ? 'lock' : 'move');
+    if (srcs.length > 1) say(srcs.length + ' אבנים הוזזו');
 
     state.flashSet = flashIdx;
     render();
@@ -889,28 +881,47 @@
 
   /* ------------------------------ הקשה ---------------------------------- */
 
-  function handleTap(node, container) {
+  /**
+   * מיקום ההכנסה בין האבנים *שנשארות* (כך moves.js סופר), כשהיעד הוא
+   * מקום fullIndex ברשימה המלאה של המגש או של צירוף
+   */
+  function keptIndex(srcs, from, setIndex, fullIndex) {
+    return fullIndex - srcs.filter((s) => s.from === from && s.setIndex === setIndex && s.tileIndex < fullIndex).length;
+  }
+
+  /**
+   * @param {boolean} [additive] Ctrl/Shift או לחיצה ארוכה: להוסיף לבחירה
+   *   (או להוריד ממנה) במקום להזיז אליה
+   */
+  function handleTap(node, container, additive) {
     if (!myTurn() || state.aiRunning) return;
 
     if (node) {
       const src = sourceOf(node);
+      if (additive) {
+        toggleSelected(src);
+        feel('pick');
+        render();
+        return;
+      }
       if (isSelected(src.from, src.setIndex, src.tileIndex)) {
         clearSelection();
         render();
         return;
       }
       // יש בחירה קודמת => ההקשה הזו היא היעד
-      if (state.selection) {
-        const sel = state.selection;
-        const samePlace = sel.from === src.from && sel.setIndex === src.setIndex;
+      const sel = state.selection;
+      if (sel) {
+        // הכול מאותו מקום כמו האבן שהוקשה => זו בחירה חדשה, לא הזזה
+        const samePlace = sel.every((x) => x.from === src.from && x.setIndex === src.setIndex);
         if (!samePlace) {
           const dst = src.from === 'rack'
-            ? { kind: 'rack', insertAt: src.tileIndex }
-            : { kind: 'set', setIndex: src.setIndex, insertAt: src.tileIndex + 1 };
+            ? { kind: 'rack', insertAt: keptIndex(sel, 'rack', -1, src.tileIndex) }
+            : { kind: 'set', setIndex: src.setIndex, insertAt: keptIndex(sel, 'table', src.setIndex, src.tileIndex + 1) };
           if (applyMove(sel, dst)) return;
         }
       }
-      state.selection = src;
+      state.selection = [src];
       render();
       return;
     }
@@ -1013,11 +1024,18 @@
       e.preventDefault();
       if (!cursor.on) { cursor.on = true; paintCursor(); return; }
 
+      // Shift+Enter: מוסיף את האבן שתחת הסמן לבחירה (או מוריד אותה)
+      if (e.shiftKey && cursor.zone === 'rack') {
+        const src = cursorSource();
+        if (src) { toggleSelected(src); render(); paintCursor(); }
+        return;
+      }
+
       if (!state.selection) {
         // בחירה — רק ממגש, כי משם מניחים
         const src = cursorSource();
         if (!src) { toast('בחרו אבן מהמגש'); return; }
-        state.selection = src;
+        state.selection = [src];
         render();
         paintCursor();
         return;
@@ -1073,13 +1091,18 @@
       applyMove(state.selection, { kind: 'set', setIndex: Number(setEl.dataset.set) });
       return;
     }
-    handleTap(tileEl, 'table');
+    handleTap(tileEl, 'table', additiveClick(e));
   });
 
   el.rack.addEventListener('click', (e) => {
     if (drag.moved) return;
-    handleTap(e.target.closest('.tile'), 'rack');
+    handleTap(e.target.closest('.tile'), 'rack', additiveClick(e));
   });
+
+  /** קליק שמוסיף לבחירה: Ctrl/Cmd/Shift */
+  function additiveClick(e) {
+    return !!(e.ctrlKey || e.metaKey || e.shiftKey);
+  }
 
   /* ------------------------------ גרירה --------------------------------- */
 
@@ -1089,7 +1112,22 @@
     rack: el.rack,
     canStart: () => myTurn() && !state.aiRunning,
     sourceOf,
-    onPick: () => { clearSelection(); feel('pick'); },
+    nodeOf,
+    /* גרירה של אבן נבחרת, כשנבחרו כמה, לוקחת את כולן */
+    groupOf: (src) => {
+      const sel = state.selection;
+      if (!sel || sel.length < 2 || !isSelected(src.from, src.setIndex, src.tileIndex)) return null;
+      return sel.map((s) => ({ loc: s, node: nodeOf(s) })).filter((x) => x.node);
+    },
+    onLongPress: (src) => {
+      toggleSelected(src);
+      feel('pick');
+      render();
+    },
+    onPick: (group) => {
+      if (!group) clearSelection();
+      feel('pick');
+    },
     onDrop: applyMove,
     onCancel: render,
   });
@@ -1441,14 +1479,15 @@
       return;
     }
 
-    // מסמנים את האבנים של הצירוף הראשון שנמצא
-    const first = packing.sets[0].map((i) => rack[i]);
-    [...el.rack.children].forEach((node) => {
-      if (first.includes(Number(node.dataset.tile))) node.classList.add('is-selected');
-    });
+    /*
+     * הצירוף הראשון שנמצא נבחר באמת — לא רק נצבע. כך גרירה אחת או הקשה
+     * על "צירוף חדש" מניחה אותו כולו
+     */
+    state.selection = packing.sets[0].map((i) => ({ from: 'rack', setIndex: -1, tileIndex: i, tile: rack[i] }));
+    render();
     toast(g.melded[0]
-      ? 'אפשר להניח את הצירוף המסומן'
-      : 'פתיחה אפשרית בשווי ' + packing.value);
+      ? 'הצירוף המסומן נבחר — גררו אותו לשולחן'
+      : 'פתיחה אפשרית בשווי ' + packing.value + ' — הצירוף הראשון נבחר');
   }
 
   /* --------------------------------------------------------------------- */

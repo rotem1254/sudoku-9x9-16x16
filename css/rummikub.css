@@ -165,6 +165,40 @@
   transition: none;
 }
 
+/* רוח של כמה אבנים: שורה חופפת עם מונה. המעטפת עצמה שקופה — הצל על
+ * כל אבן בנפרד, כמו ערימה שמחזיקים ביד */
+.drag-ghost.drag-group {
+  display: flex;
+  align-items: center;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.drag-group .tile {
+  flex: none;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .95),
+    inset 0 -2.5px 0 rgba(0, 0, 0, .16),
+    0 2px 0 var(--tile-side),
+    0 14px 22px -6px rgba(0, 0, 0, .45);
+}
+.drag-count {
+  position: absolute;
+  top: -10px;
+  inset-inline-start: -10px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 system-ui, sans-serif;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, .3);
+}
+
 @keyframes tileDrop {
   0% { transform: translateY(-10px) scale(1.12); opacity: .5; }
   100% { transform: none; opacity: 1; }

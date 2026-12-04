@@ -9,11 +9,18 @@
  *     table, rack,              האזורים שאפשר לגרור מהם ואליהם
  *     canStart(),               האם עכשיו מותר להרים אבן
  *     sourceOf(tileEl),         מאיפה האבן ({from, setIndex, tileIndex, tile})
- *     onPick(),                 האבן הורמה
- *     onDrop(src, dst),         שוחררה מעל יעד ({kind: 'new'|'rack'|'set', ...})
+ *     nodeOf(src),              ולהפך: האלמנט של אבן לפי מיקומה
+ *     groupOf(src),             אם האבן חלק מבחירה של כמה: [{loc, node}, ...]
+ *     onLongPress(src),         לחיצה ארוכה בלי תזוזה (במגע: הוספה לבחירה)
+ *     onPick(group),            האבן (או הקבוצה) הורמה
+ *     onDrop(srcs, dst),        שוחררה מעל יעד ({kind: 'new'|'rack'|'set', ...})
  *     onCancel(),               שוחררה מחוץ לכל יעד
  *   });
  *   drag.moved                  true בזמן גרירה ועד ה-click שאחריה
+ *
+ * **כמה אבנים יחד.** גרירה של אבן נבחרת, כשנבחרו כמה, לוקחת את כולן:
+ * כל המקוריות דוהות, והרוח היא מניפה של כל האבנים עם מונה. קו ההכנסה
+ * נספר בין האבנים שלא נגררות — בדיוק כמו ש-moves.js מצפה.
  *
  * נבדק ב-e2e/tests/play.spec.js.
  * =========================================================================== */
@@ -88,6 +95,37 @@
      * פעם בשנייה זה מה שגרם לאבנים "לרקוד". */
     let lastDropKey = null;
 
+    /*
+     * לחיצה ארוכה. במסך מגע אין Ctrl, ולכן החזקה של חצי שנייה בלי לזוז
+     * היא הדרך להוסיף אבן לבחירה. אחרי שהיא נורתה ה-click שבא בסוף
+     * הלחיצה נבלע, ואם האצבע ממשיכה לזוז — נגררת כל הקבוצה, כולל האבן
+     * שהתווספה עכשיו
+     */
+    const LONG_PRESS_MS = 450;
+    let pressTimer = null;
+    let pressFired = false;
+    let dragGroup = null;
+    /*
+     * ה-click שהדפדפן שולח אחרי שחרור של גרירה או של לחיצה ארוכה איננו
+     * הקשה. פעם זה היה setTimeout(0), אבל בטלפון איטי ה-click הגיע אחרי
+     * שהמשימה כבר רצה — ולחיצה ארוכה ביטלה את עצמה. עכשיו נבלע בדיוק
+     * ה-click *הבא*, אם הוא מגיע תוך זמן קצר; כל click אחר בדרך (למשל על
+     * כפתור) מנטרל את הבליעה, כך שהקשה אמיתית לא הולכת לאיבוד
+     */
+    const SWALLOW_MS = 400;
+    let swallowUntil = 0;
+    const swallowClick = () => { swallowUntil = performance.now() + SWALLOW_MS; };
+    document.addEventListener('click', (e) => {
+      if (!swallowUntil) return;
+      const live = performance.now() < swallowUntil;
+      swallowUntil = 0;
+      if (live && e.target.closest && (o.table.contains(e.target) || o.rack.contains(e.target))) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
+    const cancelPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+
     function onPointerDown(e) {
       if (!o.canStart()) return;
       if (e.button != null && e.button !== 0) return;
@@ -97,7 +135,18 @@
       dragSrc = { node, loc: o.sourceOf(node) };
       dragStart = { x: e.clientX, y: e.clientY };
       dragMoved = false;
+      pressFired = false;
       dragPointerId = e.pointerId;
+
+      cancelPress();
+      if (o.onLongPress) {
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          if (!dragSrc || dragMoved) return;
+          pressFired = true;
+          o.onLongPress(dragSrc.loc);
+        }, LONG_PRESS_MS);
+      }
     }
 
     function onPointerMove(e) {
@@ -107,6 +156,7 @@
 
       if (!dragMoved) {
         if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+        cancelPress();
         dragMoved = true;
         beginGhost(e);
       }
@@ -136,21 +186,62 @@
     }
 
     function beginGhost(e) {
+      /* לחיצה ארוכה מציירת מחדש, והאלמנט שהורם כבר לא בעץ — מאתרים מחדש */
+      if (!dragSrc.node.isConnected && o.nodeOf) {
+        const fresh = o.nodeOf(dragSrc.loc);
+        if (fresh) dragSrc.node = fresh;
+      }
       const rect = dragSrc.node.getBoundingClientRect();
-      dragGhost = dragSrc.node.cloneNode(true);
-      dragGhost.classList.add('drag-ghost');
-      dragGhost.classList.remove('is-selected', 'is-dragging');
-      dragGhost.style.width = rect.width + 'px';
-      dragGhost.style.height = rect.height + 'px';
+      dragGroup = o.groupOf ? o.groupOf(dragSrc.loc) : null;
+
+      if (dragGroup) {
+        dragGhost = makeGroupGhost(dragGroup, rect);
+        dragGroup.forEach((g) => g.node.classList.add('is-dragging'));
+      } else {
+        dragGhost = dragSrc.node.cloneNode(true);
+        dragGhost.classList.add('drag-ghost');
+        dragGhost.classList.remove('is-selected', 'is-dragging');
+        dragGhost.style.width = rect.width + 'px';
+        dragGhost.style.height = rect.height + 'px';
+      }
       document.body.appendChild(dragGhost);
       dragSrc.node.classList.add('is-dragging');
       /* לוכדים את המצביע כך שהאירועים ממשיכים להגיע גם אם האצבע יוצאת
        * מהאבן — מונע "נפילת" גרירה באמצע תנועה מהירה */
       try { dragSrc.node.setPointerCapture(dragPointerId); } catch (err) {}
       lastDropKey = null;
-      o.onPick();
+      o.onPick(dragGroup);
       const p = dragPoint(e.clientX, e.clientY);
       moveGhost(p.x, p.y);
+    }
+
+    /**
+     * רוח של כמה אבנים: שורה צפופה, באותו סדר שבו הן ינחתו, ומונה בפינה.
+     * עד 5 אבנים החפיפה קטנה מספיק כדי שכל מספר ייקרא; מעבר לזה היא
+     * גדלה כדי שהרוח לא תכסה חצי מסך
+     */
+    function makeGroupGhost(group, rect) {
+      const wrap = document.createElement('div');
+      wrap.className = 'drag-ghost drag-group';
+      const overlap = group.length <= 5 ? 0.12 : 0.5;
+      const ordered = group.slice().sort((a, b) => {
+        const x = a.loc, y = b.loc;
+        if (x.from !== y.from) return x.from === 'table' ? -1 : 1;
+        return x.setIndex - y.setIndex || x.tileIndex - y.tileIndex;
+      });
+      ordered.forEach((g, i) => {
+        const c = g.node.cloneNode(true);
+        c.classList.remove('is-selected', 'is-dragging', 'is-cursor');
+        c.style.width = rect.width + 'px';
+        c.style.height = rect.height + 'px';
+        if (i) c.style.marginInlineStart = (-rect.width * overlap) + 'px';
+        wrap.appendChild(c);
+      });
+      const badge = document.createElement('span');
+      badge.className = 'drag-count';
+      badge.textContent = String(group.length);
+      wrap.appendChild(badge);
+      return wrap;
     }
 
     function moveGhost(x, y) {
@@ -201,7 +292,10 @@
 
     function onPointerUp(e) {
       if (!dragSrc) return;
+      cancelPress();
       const src = dragSrc.loc;
+      const group = dragGroup;
+      dragGroup = null;
       const wasDrag = dragMoved;
 
       if (dragRaf != null) { cancelAnimationFrame(dragRaf); dragRaf = null; }
@@ -212,24 +306,34 @@
 
       if (dragGhost) { dragGhost.remove(); dragGhost = null; }
       dragSrc.node.classList.remove('is-dragging');
+      if (group) group.forEach((g) => g.node.classList.remove('is-dragging'));
       document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
       const caret = document.querySelector('.drop-caret');
       if (caret) caret.remove();
       dragSrc = null;
 
-      if (!wasDrag) return; // הקשה רגילה — ה-click יטפל
+      if (!wasDrag) {
+        /* אחרי לחיצה ארוכה ה-click של סוף הלחיצה איננו הקשה */
+        if (pressFired) swallowClick();
+        return; // הקשה רגילה — ה-click יטפל
+      }
 
       const p = dragPoint(e.clientX, e.clientY);
       const dst = dropTargetAt(p.x, p.y);
-      if (dst) o.onDrop(src, dst);
+      if (dst) o.onDrop(group ? group.map((g) => g.loc) : [src], dst);
       else o.onCancel();
 
       // מונע מה-click שאחרי השחרור להיחשב כבחירה
-      setTimeout(() => { dragMoved = false; }, 0);
+      dragMoved = false;
+      swallowClick();
     }
 
     [o.table, o.rack].forEach((zone) => {
       zone.addEventListener('pointerdown', onPointerDown);
+      /* לחיצה ארוכה במגע פותחת תפריט הקשר — כאן היא בחירה */
+      zone.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.tile')) e.preventDefault();
+      });
     });
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerUp);
