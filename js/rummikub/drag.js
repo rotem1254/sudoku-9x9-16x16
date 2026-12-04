@@ -38,8 +38,15 @@
 
       if (under.closest('.set-new')) return { kind: 'new' };
 
+      /*
+       * במגש היעד הוא *משבצת*: המגש חופשי, ואבן נוחתת בדיוק במשבצת שמתחת
+       * לאצבע — ריקה, או תפוסה (ואז מה שבה נדחף קדימה)
+       */
       const rackEl = under.closest('#rack');
-      if (rackEl) return { kind: 'rack', insertAt: insertIndex(rackEl, x) };
+      if (rackEl) {
+        const cell = under.closest('[data-slot]') || nearestSlot(rackEl, x, y);
+        return { kind: 'rack', slot: cell ? Number(cell.dataset.slot) : null };
+      }
 
       const setEl = under.closest('.set');
       if (setEl) {
@@ -52,6 +59,18 @@
       // נפילה על השולחן עצמו ולא על צירוף => צירוף חדש
       if (under.closest('#table')) return { kind: 'new' };
       return null;
+    }
+
+    /** המשבצת הקרובה לנקודה — כשהאצבע נופלת ברווח שבין משבצות */
+    function nearestSlot(rackEl, x, y) {
+      let best = null;
+      let bestD = Infinity;
+      for (const n of rackEl.querySelectorAll('[data-slot]')) {
+        const r = n.getBoundingClientRect();
+        const d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      return best;
     }
 
     /** כמה אבנים נמצאות "לפני" הנקודה. ב-RTL הכיוון הפוך. */
@@ -108,17 +127,23 @@
     /*
      * ה-click שהדפדפן שולח אחרי שחרור של גרירה או של לחיצה ארוכה איננו
      * הקשה. פעם זה היה setTimeout(0), אבל בטלפון איטי ה-click הגיע אחרי
-     * שהמשימה כבר רצה — ולחיצה ארוכה ביטלה את עצמה. עכשיו נבלע בדיוק
-     * ה-click *הבא*, אם הוא מגיע תוך זמן קצר; כל click אחר בדרך (למשל על
-     * כפתור) מנטרל את הבליעה, כך שהקשה אמיתית לא הולכת לאיבוד
+     * שהמשימה כבר רצה — ולחיצה ארוכה ביטלה את עצמה.
+     *
+     * אבל גם חלון זמן לבדו לא מספיק: אחרי גרירה המצביע לכוד באבן שהציור
+     * כבר החליף, ואז הדפדפן לרוב *לא שולח* click בכלל — והבליעה חיכתה
+     * ובלעה את ההקשה האמיתית הבאה. לכן נבלע רק click שמגיע תוך זמן קצר
+     * *ובאותה נקודה* שבה האצבע עזבה; כל click אחר מנטרל את הבליעה
      */
     const SWALLOW_MS = 400;
-    let swallowUntil = 0;
-    const swallowClick = () => { swallowUntil = performance.now() + SWALLOW_MS; };
+    const SWALLOW_PX = 12;
+    let swallow = null;
+    const swallowClick = (x, y) => { swallow = { until: performance.now() + SWALLOW_MS, x, y }; };
     document.addEventListener('click', (e) => {
-      if (!swallowUntil) return;
-      const live = performance.now() < swallowUntil;
-      swallowUntil = 0;
+      if (!swallow) return;
+      const w = swallow;
+      swallow = null;
+      const live = performance.now() < w.until
+        && Math.abs(e.clientX - w.x) <= SWALLOW_PX && Math.abs(e.clientY - w.y) <= SWALLOW_PX;
       if (live && e.target.closest && (o.table.contains(e.target) || o.rack.contains(e.target))) {
         e.stopPropagation();
         e.preventDefault();
@@ -257,16 +282,20 @@
       const dst = dropTargetAt(x, y);
       const key = dst
         ? dst.kind + ':' + (dst.setIndex != null ? dst.setIndex : '') + ':' +
-          (dst.insertAt != null ? dst.insertAt : '')
+          (dst.insertAt != null ? dst.insertAt : '') + ':' + (dst.slot != null ? dst.slot : '')
         : 'none';
       if (key === lastDropKey) return; // שום דבר לא השתנה — לא נוגעים ב-DOM
       lastDropKey = key;
 
-      document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
-      const old = document.querySelector('.drop-caret');
-      if (old) old.remove();
-
+      clearMarks();
       if (!dst) return;
+
+      if (dst.kind === 'rack') {
+        o.rack.classList.add('is-target');
+        const cell = dst.slot != null && o.rack.querySelector('[data-slot="' + dst.slot + '"]');
+        if (cell && !cell.classList.contains('is-dragging')) cell.classList.add('is-slot-target');
+        return;
+      }
 
       if (dst.kind === 'new') {
         const slot = document.querySelector('.set-new');
@@ -274,9 +303,7 @@
         return;
       }
 
-      const host = dst.kind === 'rack'
-        ? o.rack
-        : o.table.querySelector('.set[data-set="' + dst.setIndex + '"]');
+      const host = o.table.querySelector('.set[data-set="' + dst.setIndex + '"]');
       if (!host) return;
       host.classList.add('is-target');
 
@@ -288,6 +315,14 @@
       const before = tiles[dst.insertAt];
       if (before) host.insertBefore(mark, before);
       else host.appendChild(mark);
+    }
+
+    /** מוחק סימוני יעד: מסגרת, קו הכנסה, משבצת */
+    function clearMarks() {
+      document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
+      document.querySelectorAll('.is-slot-target').forEach((n) => n.classList.remove('is-slot-target'));
+      const caret = document.querySelector('.drop-caret');
+      if (caret) caret.remove();
     }
 
     function onPointerUp(e) {
@@ -307,14 +342,12 @@
       if (dragGhost) { dragGhost.remove(); dragGhost = null; }
       dragSrc.node.classList.remove('is-dragging');
       if (group) group.forEach((g) => g.node.classList.remove('is-dragging'));
-      document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
-      const caret = document.querySelector('.drop-caret');
-      if (caret) caret.remove();
+      clearMarks();
       dragSrc = null;
 
       if (!wasDrag) {
         /* אחרי לחיצה ארוכה ה-click של סוף הלחיצה איננו הקשה */
-        if (pressFired) swallowClick();
+        if (pressFired) swallowClick(e.clientX, e.clientY);
         return; // הקשה רגילה — ה-click יטפל
       }
 
@@ -325,7 +358,7 @@
 
       // מונע מה-click שאחרי השחרור להיחשב כבחירה
       dragMoved = false;
-      swallowClick();
+      swallowClick(e.clientX, e.clientY);
     }
 
     [o.table, o.rack].forEach((zone) => {

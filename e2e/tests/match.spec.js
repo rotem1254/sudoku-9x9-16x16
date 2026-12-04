@@ -54,6 +54,8 @@ async function winRound(page) {
   await page.locator('.set-new').click();
   await expect(page.locator('#table .set')).toHaveCount(1);
   await page.locator('[data-action="commit"]').click();
+  // רגע היציאה קודם, ואז הטבלה
+  await expect(page.locator('.goout')).toBeVisible();
   await expect(page.locator('#overModal')).toBeVisible();
 }
 
@@ -109,6 +111,7 @@ test('סבב אחד (ברירת המחדל): בלי שורת טורניר, כמ�
   await expect(page.locator('#statMatchBox')).toBeHidden();
   await expect(page.locator('.opp-total')).toHaveCount(0);
   await winRound(page);
+  await expect(page.locator('.goout-title')).toHaveText('יצאת!');
   await expect(page.locator('#overTitle')).toHaveText('ניצחת!');
   await expect(page.locator('.match-table')).toHaveCount(0);
   await expect(page.locator('#btnOverNew')).toHaveText('משחק חדש');

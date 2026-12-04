@@ -224,6 +224,55 @@ test('רמי קוב במגע: שלוש לחיצות ארוכות וגרירה א
   await expect(rack).toHaveCount(11);
 });
 
+/*
+ * המגש חופשי: משבצות ולא שורה. אבן שנגררת למשבצת ריקה נוחתת בדיוק שם,
+ * המשבצת שממנה יצאה נשארת ריקה, ושאר האבנים לא זזות
+ */
+test('רמי קוב: מגש חופשי — גרירה למשבצת ריקה, והקשה על משבצת', async ({ page }) => {
+  await page.goto('/rummikub');
+  const rack = page.locator('#rack .tile');
+  await expect(rack).toHaveCount(14);
+  const layout = () => page.locator('#rack > *').evaluateAll((ns) => ns.map((n) => (n.classList.contains('tile') ? n.dataset.tile : '_')).join());
+
+  const before = (await layout()).split(',');
+  const holes = page.locator('#rack .rack-slot');
+  expect(await holes.count()).toBeGreaterThan(0);
+  const targetSlot = Number(await holes.last().getAttribute('data-slot'));
+  const moving = await rack.nth(2).getAttribute('data-tile');
+
+  const a = await rack.nth(2).boundingBox();
+  const b = await holes.last().boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + a.width / 2 + ((b.x - a.x) * i) / 8, a.y + a.height / 2 + ((b.y - a.y) * i) / 8);
+  await expect(page.locator('#rack .rack-slot.is-slot-target')).toHaveCount(1);
+  await page.mouse.up();
+
+  const after = (await layout()).split(',');
+  expect(after[targetSlot]).toBe(moving);
+  expect(after[2], 'המשבצת שממנה יצאה נשארת ריקה').toBe('_');
+  // כל השאר — בדיוק במקום
+  before.forEach((t, i) => { if (i !== 2 && i !== targetSlot) expect(after[i]).toBe(t); });
+
+  // הקשה: בוחרים אבן, מקישים על משבצת ריקה — והיא שם
+  await rack.first().click();
+  const tile = await rack.first().getAttribute('data-tile');
+  const hole = page.locator('#rack .rack-slot').first();
+  const holeSlot = await hole.getAttribute('data-slot');
+  await hole.click();
+  await expect(page.locator(`#rack .tile[data-slot="${holeSlot}"]`)).toHaveAttribute('data-tile', tile);
+
+  // ביטול מחזיר את הסידור הקודם, כולל הרווח
+  await page.locator('[data-action="undo"]').click();
+  expect((await layout()).split(',')[targetSlot]).toBe(moving);
+
+  // הסידור שורד רענון
+  const kept = await layout();
+  await page.reload();
+  await expect(rack).toHaveCount(14);
+  expect(await layout()).toBe(kept);
+});
+
 test('שש-בש: הלוח נבנה לפי הגודל, והאבנים בתוכו', async ({ page }) => {
   const layout = () => page.evaluate(() => {
     const board = document.getElementById('board').getBoundingClientRect();

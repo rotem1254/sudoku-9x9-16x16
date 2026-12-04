@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = 'fef62382';
+const VERSION = 'e4d38659';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -49,7 +49,7 @@ const PRECACHE = [
   'css/hub.css?v=43ea62db',
   'css/mahjong.css?v=1fdc6230',
   'css/poker.css?v=04e3989e',
-  'css/rummikub.css?v=f92f4fb5',
+  'css/rummikub.css?v=d0c466d9',
   'css/snake.css?v=a97fd242',
   'css/solitaire.css?v=b7888636',
   'css/sudoku.css?v=475e83e2',
@@ -101,12 +101,13 @@ const PRECACHE = [
   'js/poker/engine.js?v=7f031ddc',
   'js/poker/ui.js?v=45ceb7bb',
   'js/rummikub/ai.js?v=933c24cf',
-  'js/rummikub/drag.js?v=717f61b2',
+  'js/rummikub/drag.js?v=e3c5b494',
   'js/rummikub/engine.js?v=2556391d',
   'js/rummikub/match.js?v=34308b27',
   'js/rummikub/moves.js?v=33beedda',
+  'js/rummikub/rack-layout.js?v=97814014',
   'js/rummikub/solver.js?v=700c5dc7',
-  'js/rummikub/ui.js?v=e07aa1b9',
+  'js/rummikub/ui.js?v=457e127e',
   'js/snake/engine.js?v=466a4e16',
   'js/snake/ui.js?v=3b693f11',
   'js/solitaire/engine.js?v=028d9eef',

@@ -11,6 +11,7 @@ require(path.join(__dirname, '..', 'js', 'rummikub', 'solver.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'ai.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'moves.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'match.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'rack-layout.js'));
 
 const Rummikub = globalThis.Rummikub;
 const T = globalThis.RummikubTiles;
@@ -1059,6 +1060,78 @@ section('טורניר של כמה סבבים (match.js)');
 
 check('first במנוע: מושב 2 פותח', new Rummikub({ players: 3, seed: 5, first: 2 }).turn === 2);
 check('first מחוץ לטווח — מושב 0', new Rummikub({ players: 2, seed: 5, first: 7 }).turn === 0);
+
+/* --------------------------------------------------------------------- */
+
+section('מגש חופשי (rack-layout.js)');
+
+{
+  const L = globalThis.RummikubRackLayout;
+  const [a, b, c, d, e] = [11, 12, 13, 14, 15];
+  const _ = null;
+  const str = (x) => x.map((v) => (v == null ? '_' : v)).join(',');
+
+  check('compact מדלג על חורים', L.compact([a, _, b, _, _, c]).join() === [a, b, c].join());
+  check('positions: המשבצת של כל אבן', L.positions([_, a, _, b]).join() === '1,3');
+  check('trim מוריד חורים בסוף', str(L.trim([a, _, b, _, _])) === str([a, _, b]));
+
+  // אבן שיצאה משאירה חור; אבן חדשה נכנסת אחרי האחרונה
+  check('sync: מי שיצא משאיר חור', str(L.sync([a, b, c], [a, c])) === str([a, _, c]));
+  check('sync: אבן חדשה — אחרי האבן האחרונה', str(L.sync([a, _, c], [a, c, d])) === str([a, _, c, d]));
+  check('sync: שני ג\'וקרים נספרים כשניים', str(L.sync([-1, _, -1], [-1, -1, a])) === str([-1, _, -1, a]));
+  check('sync ממגש ריק: ברצף', str(L.sync([], [a, b, c])) === str([a, b, c]));
+
+  // place: הנחה לחור, והנחה על אבן שדוחפת עד החור הקרוב
+  check('place לחור', str(L.place([a, _, c], [b], 1)) === str([a, b, c]));
+  check('place על אבן דוחף עד החור הקרוב, לא יותר', str(L.place([a, b, _, c], [d], 0)) === str([d, a, b, c]));
+  check('place של שתיים ברצף', str(L.place([a, _, _, b], [c, d], 1)) === str([a, c, d, b]));
+  check('place מעבר לסוף משאיר חורים באמצע', str(L.place([a], [b], 3)) === str([a, _, _, b]));
+
+  // הזזה בתוך המגש = lift ואז place
+  const moved = L.place(L.lift([a, b, c, _, d], [0]), [a], 3);
+  check('הזזה בתוך המגש: האבן עוברת, השאר לא זז', str(moved) === str([_, b, c, a, d]));
+
+  check('packed: חור בין קבוצה לקבוצה', str(L.packed([[a, b], [], [c], [d, e]])) === str([a, b, _, c, _, d, e]));
+  check('cellCount: לפחות שתי שורות', L.cellCount([a, b], 8) === 16);
+  check('cellCount: שורה נוספת רק כשהמגש מלא', L.cellCount(new Array(16).fill(a), 8) === 24);
+  check('cellCount: אבן במשבצת האחרונה לא מוסיפה שורה', L.cellCount([a, ...new Array(14).fill(_), b], 8) === 16);
+
+  // קבוצה שלא נכנסת לסוף השורה עוברת לשורה הבאה — כשיש מקום
+  {
+    const g1 = [1, 2, 3, 4, 5], g2 = [6, 7, 8], g3 = [9, 10];
+    const neat = L.packed([g1, g2, g3], 8);
+    // שורה 1: g1 (5) — g2 (3) לא נכנס אחרי חור (5+1+3 > 8) ולכן בשורה 2
+    check('packed: קבוצה לא נחצית בין שורות', neat.indexOf(6) === 8 && neat.indexOf(9) === 12);
+    // 14 אבנים ב-8 עמודות: אם הסידור היפה צריך 3 שורות — מוותרים עליו
+    const big = L.packed([[1, 2, 3, 4, 5, 6], [7, 8, 9], [10, 11, 12], [13, 14]], 8);
+    check('packed: לא מוסיף שורה בשביל רווחים', Math.ceil(L.end(big) / 8) <= 2 && L.compact(big).length === 14);
+  }
+  check('same מתעלם מחורים בסוף', L.same([a, _, b, _], [a, _, b]) && !L.same([a, b], [b, a]));
+
+  // שום פעולה לא מאבדת או מכפילה אבן
+  {
+    let ok = true;
+    const rng = T.mulberry32(77);
+    let slots = [];
+    let pool = [];
+    for (let i = 0; i < 30; i++) pool.push(i);
+    let held = [];
+    for (let it = 0; it < 500 && ok; it++) {
+      const r = rng();
+      if (r < 0.3 && pool.length) { held = held.concat([pool.pop()]); slots = L.sync(slots, held); }
+      else if (r < 0.5 && held.length) { const k = Math.floor(rng() * held.length); held = held.filter((_, i) => i !== k); slots = L.sync(slots, held); }
+      else if (held.length) {
+        const pos = L.positions(slots);
+        const k = pos[Math.floor(rng() * pos.length)];
+        const t = slots[k];
+        slots = L.place(L.lift(slots, [k]), [t], Math.floor(rng() * 20));
+      }
+      if (L.compact(slots).slice().sort((x, y) => x - y).join() !== held.slice().sort((x, y) => x - y).join()) ok = false;
+      if (slots.some((t) => t === undefined)) ok = false;
+    }
+    check('500 פעולות אקראיות: אף אבן לא אבדה ולא הוכפלה', ok);
+  }
+}
 
 console.log(`\n${passed} עברו, ${failed} נכשלו`);
 process.exit(failed ? 1 : 0);

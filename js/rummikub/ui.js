@@ -24,6 +24,7 @@
   const STATS_KEY = 'rummikub.v1.stats';
   const MATCH_KEY = 'rummikub.v1.match';
   const Match = window.RummikubMatch;
+  const RL = window.RummikubRackLayout;
 
   // מספיק זמן כדי לראות שהיריב "חושב" ואז לקרוא מה הוא עשה. קצר מדי
   // והמהלך פשוט קורה בלי שמבחינים בו — זו בדיוק הייתה התחושה שאין יריב
@@ -68,7 +69,12 @@
     theme: 'auto',
     players: 2,
     markInvalid: true,
-    autoSort: true,
+    /*
+     * כבוי כברירת מחדל מאז שהמגש חופשי: מיון אחרי כל משיכה מוחק את
+     * הסידור שבנית — רווחים בין צירופים, אבנים ששמרת בצד. מי שרוצה
+     * מדליק. מי שכבר שמר העדפה — נשאר עם מה שבחר
+     */
+    autoSort: false,
     aiLevel: 'normal',
     tidySets: true,
     jokerHints: true,
@@ -98,8 +104,10 @@
     match: null,
     /** עותק עבודה של השולחן במהלך התור */
     workTable: [],
-    /** עותק עבודה של המגש */
+    /** עותק עבודה של המגש — הרשימה הצפופה, בסדר המשבצות */
     workRack: [],
+    /** המגש כמו שהוא נראה: משבצות, אבן או null (rack-layout.js) */
+    rackSlots: [],
     /** אבנים שהועברו מהמגש לשולחן בתור הנוכחי */
     freshTiles: [],
     /** { from:'rack'|'table', setIndex, tileIndex, tile } */
@@ -454,6 +462,23 @@
   const savePrefs = () => store.write(PREFS_KEY, state.prefs);
   const saveGame = () => { if (state.game) store.write(SAVE_KEY, state.game.serialize()); };
   const saveMatch = () => { if (state.match) store.write(MATCH_KEY, state.match); };
+
+  /*
+   * המגש משתנה תמיד דרך המשבצות. workRack — הרשימה הצפופה שכל השאר
+   * (ההזזות, המנוע, הרמז) עובד מולה — נגזרת מהן, ולכן אין שני מקורות אמת
+   */
+  function setSlots(slots) {
+    state.rackSlots = RL.trim(slots);
+    state.workRack = RL.compact(state.rackSlots);
+  }
+  /** מתאים את המגש לרשימת אבנים: מי שנשאר — במקומו, חדש — בסוף */
+  const syncRack = (tiles) => setSlots(RL.sync(state.rackSlots, tiles));
+
+  /* הסידור נשמר גם בין תורות ובין רענונים, לפי ה-seed של הסבב */
+  const SLOTS_KEY = SAVE_KEY + '.slots';
+  const saveSlots = () => {
+    if (state.game) store.write(SLOTS_KEY, { seed: state.game.seed, slots: state.rackSlots });
+  };
   /** טורניר של יותר מסבב אחד — רק אז יש מה להציג */
   const inMatch = () => !!state.match && state.match.rounds > 1;
   /** ניקוד עם סימן, כמו בטבלה: +45, −12, 0 */
@@ -542,12 +567,43 @@
    * אבן שעברה בין אזורים היא המקרה ההפוך: שם דווקא ההפרש על המסך הוא
    * הנכון, כי שני האזורים שונים.
    */
+  /*
+   * אבנים שיריב הניח עפות מהצ'יפ שלו אל המקום שלהן על השולחן, אחת אחרי
+   * השנייה. בלי זה הן פשוט "הופיעו" — וקשה לראות מה בדיוק הוא עשה ומאיפה.
+   * flyFrom נקבע רגע לפני הציור, ונצרך בציור אחד בלבד
+   */
+  let flyFrom = null;
+  const FLY_MS = 520;
+  const FLY_STAGGER = 70;
+
   function glideTiles(before) {
-    if (!before) return;
+    if (!before) { flyFrom = null; return; }
     const fresh = before.size > 0;
+    const fly = flyFrom;
+    flyFrom = null;
+    const pending = fly ? fly.tiles.slice() : [];
+    let flown = 0;
 
     for (const item of tileKeys()) {
       const prev = before.get(item.key);
+
+      const k = !prev && item.zone === 'table' ? pending.indexOf(Number(item.node.dataset.tile)) : -1;
+      if (k >= 0) {
+        pending.splice(k, 1);
+        const r = item.node.getBoundingClientRect();
+        const dx = fly.x - (r.left + r.width / 2);
+        const dy = fly.y - (r.top + r.height / 2);
+        item.node.animate(
+          [
+            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5) rotate(-8deg)', opacity: 0.3 },
+            { opacity: 1, offset: 0.35 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: FLY_MS, delay: flown * FLY_STAGGER, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }
+        );
+        flown++;
+        continue;
+      }
 
       if (!prev) {
         // אבן חדשה על המסך — נכנסת בהתרחבות קצרה במקום להופיע פתאום
@@ -568,6 +624,41 @@
         { duration: MOVE_MS, easing: 'cubic-bezier(.2,.8,.25,1)' }
       );
     }
+  }
+
+  /** מרכז הצ'יפ של יריב, במסך */
+  function chipCenter(p) {
+    const chip = el.opponents.children[p - 1];
+    if (!chip) return null;
+    const r = chip.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  /**
+   * יריב משך: גב של אבן עף מהבריכה אל הצ'יפ שלו. אבן *גב* — את מה שהוא
+   * משך אסור לראות
+   */
+  function flyBack(p) {
+    if (reducedMotion) return;
+    const to = chipCenter(p);
+    const r = el.statPool.getBoundingClientRect();
+    if (!to || !r.width) return;
+    const back = document.createElement('div');
+    back.className = 'fly-back';
+    back.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(back);
+    const fx = r.left + r.width / 2;
+    const fy = r.top + r.height / 2;
+    const a = back.animate(
+      [
+        { transform: 'translate(' + fx + 'px,' + fy + 'px) translate(-50%,-50%) scale(.7)', opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: 'translate(' + to.x + 'px,' + to.y + 'px) translate(-50%,-50%) scale(.45)', opacity: 0.2 },
+      ],
+      { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' }
+    );
+    a.onfinish = () => back.remove();
+    a.oncancel = () => back.remove();
   }
 
   function render() {
@@ -687,15 +778,54 @@
     }
   }
 
+  /*
+   * כמה משבצות בשורה — לפי הרוחב האמיתי של המגש. המשבצות עצמן נשמרות
+   * כמספר רץ, ולכן בסיבוב המסך הסידור זורם מחדש בלי לאבד את הרווחים
+   */
+  let rackCols = 0;
+  function measureCols() {
+    const cs = getComputedStyle(el.rack);
+    const tw = parseFloat(cs.getPropertyValue('--tile-w')) || 42;
+    const gap = parseFloat(cs.columnGap) || 3;
+    const inner = el.rack.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return Math.max(4, Math.floor((inner + gap) / (tw + gap)));
+  }
+
+  /** האבן שנמשכה זה עתה — מודגשת לרגע כדי שיראו איפה היא נחתה */
+  let drawnTile = null;
+
   function renderRack() {
     el.rack.textContent = '';
+    rackCols = measureCols();
+    el.rack.style.setProperty('--cols', String(rackCols));
     const swap = new Set(chances.map((c) => c.rackIndex));
-    state.workRack.forEach((tile, i) => {
+    const cells = RL.cellCount(state.rackSlots, rackCols);
+    let i = 0;
+    for (let s = 0; s < cells; s++) {
+      const tile = state.rackSlots[s];
+      if (tile == null) {
+        // משבצת ריקה: יעד להנחה, בגרירה או בהקשה
+        const hole = document.createElement('div');
+        hole.className = 'rack-slot';
+        hole.dataset.slot = String(s);
+        el.rack.appendChild(hole);
+        continue;
+      }
       const t = makeTileEl(tile, swap.has(i) ? 'can-swap' : '');
       t.dataset.rack = String(i);
+      t.dataset.slot = String(s);
       if (isSelected('rack', -1, i)) t.classList.add('is-selected');
+      if (drawnTile != null && tile === drawnTile) { t.classList.add('is-drawn'); drawnTile = null; }
       el.rack.appendChild(t);
-    });
+      i++;
+    }
+  }
+
+  /* סיבוב מסך או שינוי רוחב: אם מספר המשבצות בשורה השתנה — מציירים מחדש */
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (state.game && measureCols() !== rackCols) renderRack();
+    }).observe(el.rack);
   }
 
   function updateStatus() {
@@ -765,6 +895,7 @@
     undoStack.push({
       table: state.workTable.map((x) => x.slice()),
       rack: state.workRack.slice(),
+      slots: state.rackSlots.slice(),
       fresh: state.freshTiles.slice(),
     });
     if (undoStack.length > 120) undoStack.shift();
@@ -774,7 +905,7 @@
     const snap = undoStack.pop();
     if (!snap) return false;
     state.workTable = snap.table;
-    state.workRack = snap.rack;
+    setSlots(snap.slots || snap.rack);
     state.freshTiles = snap.fresh;
     clearSelection();
     return true;
@@ -844,6 +975,7 @@
   function applyMove(srcOrList, dst) {
     if (!srcOrList || !dst) return false;
     const srcs = Array.isArray(srcOrList) ? srcOrList : [srcOrList];
+    if (dst.kind === 'rack') return moveToRack(srcs, dst.slot);
 
     // החישוב עצמו ב-moves.js, בלי DOM ועם בדיקות יחידה
     const res = window.RummikubMoves.apply(
@@ -858,7 +990,9 @@
     }
 
     pushUndo();
-    state.workRack = res.rack;
+    // אבן שיצאה מהמגש משאירה חור — שאר המגש לא זז
+    const pos = RL.positions(state.rackSlots);
+    setSlots(RL.lift(state.rackSlots, srcs.filter((x) => x.from === 'rack').map((x) => pos[x.tileIndex])));
     state.freshTiles = res.fresh;
 
     /*
@@ -894,6 +1028,53 @@
     state.flashSet = flashIdx;
     render();
     state.flashSet = -1;
+    saveDraft();
+    return true;
+  }
+
+  /**
+   * הנחה במגש, למשבצת מסוימת (או אחרי האבן האחרונה). המגש חופשי: מה שהיה
+   * במשבצת נדחף קדימה עד החור הקרוב, וכל השאר נשאר במקומו.
+   *
+   * אבנים מהשולחן עוברות קודם את moves.js — שם נאכף שרק אבן שהונחה בתור
+   * הזה חוזרת למגש
+   */
+  function moveToRack(srcs, slot) {
+    const fromRack = srcs.filter((x) => x.from === 'rack')
+      .sort((a, b) => a.tileIndex - b.tileIndex);
+    const fromTable = srcs.filter((x) => x.from === 'table')
+      .sort((a, b) => a.setIndex - b.setIndex || a.tileIndex - b.tileIndex);
+
+    let res = null;
+    if (fromTable.length) {
+      res = window.RummikubMoves.apply(
+        { table: state.workTable, rack: state.workRack, fresh: state.freshTiles }, srcs, { kind: 'rack' });
+      if (!res.ok) {
+        if (res.reason === 'not-fresh') {
+          toast(srcs.length > 1
+            ? 'אפשר להחזיר למגש רק אבנים שהנחת בתור הזה'
+            : 'אפשר להחזיר רק אבנים שהנחת בתור הזה');
+        }
+        return false;
+      }
+    }
+
+    const pos = RL.positions(state.rackSlots);
+    let slots = RL.lift(state.rackSlots, fromRack.map((x) => pos[x.tileIndex]));
+    const tiles = fromRack.map((x) => x.tile).concat(fromTable.map((x) => x.tile));
+    slots = RL.place(slots, tiles, slot == null ? RL.end(slots) : slot);
+    if (!res && RL.same(slots, state.rackSlots)) return false;
+
+    pushUndo();
+    setSlots(slots);
+    if (res) {
+      state.workTable = tidy(res.table);
+      state.freshTiles = res.fresh;
+    }
+    clearSelection();
+    feel('move');
+    if (srcs.length > 1) say(srcs.length + ' אבנים הוזזו');
+    render();
     saveDraft();
     return true;
   }
@@ -950,7 +1131,7 @@
         const samePlace = sel.every((x) => x.from === src.from && x.setIndex === src.setIndex);
         if (!samePlace) {
           const dst = src.from === 'rack'
-            ? { kind: 'rack', insertAt: keptIndex(sel, 'rack', -1, src.tileIndex) }
+            ? { kind: 'rack', slot: Number(node.dataset.slot) }
             : { kind: 'set', setIndex: src.setIndex, insertAt: keptIndex(sel, 'table', src.setIndex, src.tileIndex + 1) };
           if (applyMove(sel, dst)) return;
         }
@@ -1130,6 +1311,12 @@
 
   el.rack.addEventListener('click', (e) => {
     if (drag.moved) return;
+    // הקשה על משבצת ריקה כשיש בחירה — מניחים בדיוק שם
+    const cell = e.target.closest('.rack-slot');
+    if (cell && state.selection && myTurn() && !state.aiRunning) {
+      applyMove(state.selection, { kind: 'rack', slot: Number(cell.dataset.slot) });
+      return;
+    }
     handleTap(e.target.closest('.tile'), 'rack', additiveClick(e));
   });
 
@@ -1177,13 +1364,23 @@
         ? [T.tileColorIndex(t), T.tileNumber(t)]
         : [T.tileNumber(t), T.tileColorIndex(t)];
     };
-    state.workRack.sort((a, b) => {
+    const sorted = state.workRack.slice().sort((a, b) => {
       const ka = key(a);
       const kb = key(b);
       return ka[0] - kb[0] || ka[1] - kb[1];
     });
+    // לפי צבע: חור בין צבע לצבע, כמו שמסדרים מגש אמיתי. ג'וקרים — לחוד
+    const groups = [];
+    for (const t of sorted) {
+      const k = by === 'color' ? key(t)[0] : (T.isJoker(t) ? 99 : 0);
+      const last = groups[groups.length - 1];
+      if (last && last.k === k) last.tiles.push(t);
+      else groups.push({ k, tiles: [t] });
+    }
+    setSlots(RL.packed(groups.map((g) => g.tiles), rackCols || measureCols()));
     clearSelection();
     render();
+    saveDraft();
   }
 
   /*
@@ -1220,10 +1417,12 @@
       return T.tileNumber(a) - T.tileNumber(b) || T.tileColorIndex(a) - T.tileColorIndex(b);
     });
 
-    state.workRack = [].concat.apply([], groups).concat(leftovers);
+    // כל צירוף לחוד, עם חור ביניהם, והשאר אחריהם
+    setSlots(RL.packed(groups.concat([leftovers]), rackCols || measureCols()));
     clearSelection();
     feel('pick');
     render();
+    saveDraft();
 
     const inSets = groups.reduce((s, g) => s + g.length, 0);
     toast(groups.length === 1
@@ -1251,10 +1450,11 @@
      * היה currentRack — ורענון באמצע תור של יריב הציג לרגע את האבנים
      * *שלו* במגש. בטורניר, שבו יריב פותח כל סבב שני, זה היה קורה כל הזמן
      */
-    state.workRack = state.game.racks[0].slice();
+    syncRack(state.game.racks[0]);
     state.freshTiles = [];
     clearSelection();
     render();
+    saveSlots();
     if (myTurn()) startTimer();
   }
 
@@ -1350,19 +1550,24 @@
     }
     if (d.stalemate) { saveGame(); return endGame(); }
     if (d.empty) toast('הבריכה ריקה — התור עובר');
-    if (state.prefs.autoSort) {
-      g.racks[0].sort((a, b) => {
-        const na = T.isJoker(a) ? 99 : T.tileNumber(a);
-        const nb = T.isJoker(b) ? 99 : T.tileNumber(b);
-        return na - nb || T.tileColorIndex(a) - T.tileColorIndex(b);
-      });
-    }
     /*
      * המשיכה כבר העבירה את התור, ולכן currentRack הוא כבר של היריב.
      * בלי העדכון הזה מונה "ביד" היה מציג את המצב שלפני המשיכה עד שהתור
-     * חוזר אליי — האבן שנמשכה פשוט לא נראתה
+     * חוזר אליי — האבן שנמשכה פשוט לא נראתה.
+     *
+     * האבן החדשה נכנסת אחרי האבן האחרונה, ושאר הסידור נשאר. עם מיון
+     * אוטומטי — המגש כולו ממוין לפי מספר
      */
-    state.workRack = g.racks[0].slice();
+    syncRack(g.racks[0]);
+    if (state.prefs.autoSort) {
+      setSlots(state.workRack.slice().sort((a, b) => {
+        const na = T.isJoker(a) ? 99 : T.tileNumber(a);
+        const nb = T.isJoker(b) ? 99 : T.tileNumber(b);
+        return na - nb || T.tileColorIndex(a) - T.tileColorIndex(b);
+      }));
+    }
+    drawnTile = d.tile;
+    saveSlots();
 
     saveGame();
     render();
@@ -1399,6 +1604,12 @@
 
       g.table = tidy(g.table);
       state.workTable = g.snapshotTable();
+      if (result.action === 'meld') {
+        const c = chipCenter(who);
+        if (c) flyFrom = { x: c.x, y: c.y, tiles: result.placed.slice() };
+      } else if (before !== g.racks[who].length) {
+        flyBack(who);
+      }
 
       if (result.action === 'meld') {
         logMove(who, v.placed + ' ' + tileCount(result.placed.length), result.placed);
@@ -1443,6 +1654,50 @@
   /* --------------------------------------------------------------------- */
   /* סוף משחק                                                               */
   /* --------------------------------------------------------------------- */
+
+  /*
+   * רגע היציאה. לפני הטבלה — רגע של שקט שבו רואים מה קרה: המגש התרוקן,
+   * מישהו "יצא". אצלי האבנים על השולחן עושות גל; אצל יריב הצ'יפ שלו
+   * זוהר. בלי הרגע הזה הסיום היה חלון שקופץ באמצע הנחה
+   */
+  const GOOUT_MS = 1500;
+  function goOutMoment(g) {
+    const iWon = g.winner === 0;
+    const out = g.winner >= 0 && g.racks[g.winner].length === 0;
+    const info = oppInfo(g.winner);
+
+    const box = document.createElement('div');
+    box.className = 'goout' + (iWon ? ' is-mine' : '');
+    box.setAttribute('aria-hidden', 'true'); // ההכרזה עוברת ב-say()
+    const title = document.createElement('span');
+    title.className = 'goout-title';
+    const sub = document.createElement('span');
+    sub.className = 'goout-sub';
+    if (out) {
+      title.textContent = iWon ? 'יצאת!' : info.name + (info.f ? ' יצאה!' : ' יצא!');
+      sub.textContent = iWon ? 'המגש ריק' : (info.f ? 'המגש שלה ריק' : 'המגש שלו ריק');
+    } else {
+      title.textContent = 'הבריכה נגמרה';
+      sub.textContent = g.winner < 0 ? 'אין מנצח'
+        : (iWon ? 'היד שלך הכי זולה' : (info.f ? 'היד שלה הכי זולה' : 'היד שלו הכי זולה'));
+    }
+    box.append(title, sub);
+    document.getElementById('main').appendChild(box);
+    setTimeout(() => box.remove(), GOOUT_MS + 900);
+
+    if (reducedMotion) return;
+    if (iWon) {
+      el.table.querySelectorAll('.tile').forEach((t, i) => {
+        t.animate(
+          [{ transform: 'none' }, { transform: 'translateY(-12px) scale(1.07)' }, { transform: 'none' }],
+          { duration: 460, delay: Math.min(i * 22, 700), easing: 'cubic-bezier(.3,.7,.3,1)' }
+        );
+      });
+    } else if (g.winner > 0) {
+      const chip = el.opponents.children[g.winner - 1];
+      if (chip) chip.classList.add('is-winner');
+    }
+  }
 
   function endGame() {
     const g = state.game;
@@ -1532,7 +1787,8 @@
     }
 
     render();
-    setTimeout(() => openModal(el.overModal), 600);
+    goOutMoment(g);
+    setTimeout(() => openModal(el.overModal), GOOUT_MS);
   }
 
   function spawnConfetti() {
@@ -1627,6 +1883,7 @@
     saveLog();
     stopTimer();
     justPlayed = [];
+    state.rackSlots = [];
     state.game = new Rummikub({
       players: state.match.players,
       rules: { jokerLock: !!state.prefs.jokerLock },
@@ -1649,9 +1906,11 @@
 
   /** טיוטת התור נשמרת בנפרד, כדי שרענון באמצע תור לא יאבד סידור. */
   function saveDraft() {
+    saveSlots();
     store.write(SAVE_KEY + '.draft', {
       table: state.workTable,
       rack: state.workRack,
+      slots: state.rackSlots,
       fresh: state.freshTiles,
       turn: state.game.turn,
       moves: state.game.moves,
@@ -1666,7 +1925,9 @@
     const got = [].concat(...d.table, d.rack);
     if (!T.sameMultiset(expect, got)) return false;
     state.workTable = d.table.map((s) => s.slice());
-    state.workRack = d.rack.slice();
+    // המשבצות — רק אם הן באמת אותו מגש; אחרת המגש נבנה מהרשימה
+    if (Array.isArray(d.slots) && T.sameMultiset(RL.compact(d.slots), d.rack)) setSlots(d.slots);
+    else { state.rackSlots = []; syncRack(d.rack); }
     state.freshTiles = d.fresh.slice();
     return true;
   }
@@ -1882,7 +2143,7 @@
       /* הסבב נגמר והדף נסגר לפני שנרשם — מציגים את הסוף עכשיו, והוא נרשם */
       state.game = g;
       state.workTable = tidy(g.snapshotTable());
-      state.workRack = g.racks[0].slice();
+      syncRack(g.racks[0]);
       state.freshTiles = [];
       loadLog();
       endGame();
@@ -1891,6 +2152,8 @@
       nextRound();
     } else if (g && !g.finished) {
       state.game = g;
+      const sl = store.read(SLOTS_KEY, null);
+      if (sl && sl.seed === g.seed && Array.isArray(sl.slots)) state.rackSlots = sl.slots;
       state.prefs.players = g.playerCount;
       // ההגדרה גוברת על מה שנשמר, אחרת שינוי חוק לא היה תופס במשחק פתוח
       g.setRule('jokerLock', !!state.prefs.jokerLock);
