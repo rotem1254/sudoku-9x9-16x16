@@ -112,7 +112,9 @@ for (const page of PAGES) {
   // כל href/src שמצביע לנכס מקומי מוכר מקבל את ה-hash שלו.
   // כתובות חיצוניות, data: ועוגנים אינם תואמים ולכן לא נגעים.
   html = html.replace(/(href|src)="([^":?#]+)(\?v=[^"]*)?"/g, (full, attr, file) => {
-    const key = file.replace(/^\.\//, '');
+    // גם נתיב מוחלט (/css/theme.css) — דף 404 מוגש בכל עומק כתובת, ושם
+    // נתיב יחסי היה מצביע לתיקייה שלא קיימת
+    const key = file.replace(/^\.?\//, '');
     if (!hashes.has(key)) return full;
     return `${attr}="${file}?v=${hashes.get(key)}"`;
   });

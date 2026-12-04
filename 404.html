@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0c14" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <title>הדף לא נמצא · מרכז המשחקים</title>
+  <!--
+    Vercel מגיש את הדף הזה לכל כתובת שלא קיימת, בכל עומק (/a/b/c).
+    לכן כל הנתיבים כאן מוחלטים — נתיב יחסי היה נשבר מתחת לתיקייה.
+  -->
+  <link rel="icon" href="/icon.svg?v=eb3fe95c" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/theme.css?v=e00fcd10">
+  <style>
+    .nf { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0; padding: 32px 20px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
+    .nf-tiles { display: flex; gap: 12px; margin-bottom: 30px; direction: ltr; }
+    .nf-tile { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 20px;
+      font-size: 2.6rem; font-weight: 900; color: #fff;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 0 rgba(0,0,0,.18), 0 14px 26px -12px rgba(0,0,0,.45);
+      animation: nfDrop .6s var(--spring) backwards; }
+    .nf-tile:nth-child(1) { background: linear-gradient(150deg, #5b8cff, #2f5fe0); transform: rotate(-6deg); }
+    .nf-tile:nth-child(2) { background: linear-gradient(150deg, #a07bff, #6a3fe0); animation-delay: .08s; transform: translateY(-8px); }
+    .nf-tile:nth-child(3) { background: linear-gradient(150deg, #ff7aa8, #e2457d); animation-delay: .16s; transform: rotate(6deg); }
+    @keyframes nfDrop { from { opacity: 0; translate: 0 -40px; } }
+    .nf h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 6vw, 2.2rem); font-weight: 900; letter-spacing: -.02em; }
+    .nf p { margin: 0 0 24px; max-width: 34ch; color: var(--text-2); font-size: .95rem; line-height: 1.55; }
+    .nf .btn { min-width: 220px; text-decoration: none; }
+    .nf-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; max-width: 420px; }
+    .nf-links a { display: inline-block; padding: 7px 14px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--line); color: var(--text-2); font-size: .84rem; font-weight: 700; text-decoration: none;
+      box-shadow: var(--shadow-sm); }
+    .nf-links a:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  </style>
+  <script>
+    /* אותה ערכת נושא כמו בשאר האתר — לפני הציור, כדי שלא יהבהב רקע בהיר */
+    (function () {
+      var pref = 'auto';
+      try { pref = (JSON.parse(localStorage.getItem('sudoku.v1.prefs')) || {}).theme || 'auto'; } catch (e) {}
+      var dark = pref === 'dark' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+</head>
+<body>
+<main class="nf">
+  <div class="nf-tiles" aria-hidden="true">
+    <span class="nf-tile">4</span><span class="nf-tile">0</span><span class="nf-tile">4</span>
+  </div>
+  <h1>הדף הזה לא נמצא</h1>
+  <p>אולי הקישור ישן, או שנפלה בו טעות הקלדה. כל המשחקים מחכים במרכז.</p>
+  <a class="btn btn-primary" href="/">למרכז המשחקים</a>
+  <ul class="nf-links" aria-label="משחקים">
+    <li><a href="/sudoku">סודוקו</a></li>
+    <li><a href="/solitaire">סוליטר</a></li>
+    <li><a href="/blockblast">בלוק בלאסט</a></li>
+    <li><a href="/chess">שחמט</a></li>
+    <li><a href="/2048">2048</a></li>
+    <li><a href="/backgammon">שש-בש</a></li>
+  </ul>
+</main>
+</body>
+</html>

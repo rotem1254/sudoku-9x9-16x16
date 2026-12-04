@@ -12,6 +12,8 @@ jobs:
           node-version: 20
       - name: Asset versions are in sync
         run: node tools/bump-version.js --check
+      - name: Share tags are in sync
+        run: node tools/make-share.js --check
       - name: Unit tests
         run: |
           set -e

@@ -25,6 +25,7 @@ const CACHE = 'games-' + VERSION;
 const PRECACHE = [
   './',
   '2048.html',
+  '404.html',
   'backgammon.html',
   'blackjack.html',
   'blockblast.html',
