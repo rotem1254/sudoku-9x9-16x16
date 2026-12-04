@@ -318,7 +318,9 @@
 
   class Rummikub {
     /**
-     * @param {object} [opts] { seed, players, rules } — players הוא 2..4
+     * @param {object} [opts] { seed, players, rules, first } — players הוא
+     *   2..4; first הוא מי פותח (ברירת מחדל 0). בסדרה של כמה סבבים הפתיחה
+     *   עוברת בסבב, כמו שמעבירים את התור לחלק את הקלפים
      */
     constructor(opts) {
       const o = opts || {};
@@ -331,6 +333,8 @@
       this.playerCount = Math.min(4, Math.max(2, o.players || 2));
       this.rules = Object.assign({}, DEFAULT_RULES, o.rules);
       this._deal();
+      const first = Number(o.first) || 0;
+      this.turn = first >= 0 && first < this.playerCount ? first : 0;
     }
 
     _deal() {

@@ -7,7 +7,11 @@
 
 const path = require('path');
 require(path.join(__dirname, '..', 'js', 'rummikub', 'engine.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'solver.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'ai.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'moves.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'match.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'rack-layout.js'));
 
 const Rummikub = globalThis.Rummikub;
 const T = globalThis.RummikubTiles;
@@ -726,13 +730,21 @@ function duel(levelA, levelB, games, seed0) {
 }
 
 /*
- * קשה מול בינוני, בכנות: מדדתי 200 משחקים וקיבלתי 103:97 בניצחונות.
- * זה רעש. גם יתרון הניקוד התהפך בין מדגמים קטנים. השונות ברמי קוב
- * גבוהה מדי מכדי לנעול בדיקה על תוצאת משחקים.
- *
- * לכן הבדיקה נועלת את מה שנכון *מהבנייה* ולא מהסטטיסטיקה: מאותה עמדה
- * בדיוק, קשה לעולם לא מניח פחות אבנים מבינוני, ולפעמים יותר. זו
- * ההבטחה האמיתית של הסידור מחדש
+ * קשה מול בינוני. פעם זה היה רעש (103:97 על 200 משחקים): הסידור מחדש
+ * רץ בתקציב צמתים ונעצר באמצע בדיוק כשהשולחן מלא. מאז שהוא עבר לפותר
+ * המדויק (solver.js) הפער עצום — 99.5% על 600 משחקים בזירה
+ * (tools/rummikub-arena.js). כאן מדגם קטן, עם סף שמרני
+ */
+{
+  const games = 30;
+  const r = duel('hard', 'normal', games, 1300);
+  console.log(`    (קשה ${r.winsA}/${games} מול בינוני · ניקוד ${r.scoreA} מול ${r.scoreB} · תור איטי ${r.worstMs.toFixed(0)}ms)`);
+  check('קשה מנצח את בינוני ברוב מוחלט', r.winsA > games * 0.8);
+}
+
+/*
+ * ובנוסף, מה שנכון *מהבנייה*: מאותה עמדה בדיוק, קשה לעולם לא מניח פחות
+ * אבנים מבינוני, ולפעמים יותר
  */
 {
   let sameOrBetter = true;
@@ -815,6 +827,311 @@ function duel(levelA, levelB, games, seed0) {
 }
 
 /* --------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------- */
+
+section('חלוקה לצירופים — עותקים כפולים וג\'וקרים');
+
+// שני אדומים 5: 3-4-5 ו-5-6-7 צריכים כל אחד עותק אחר של אותה אבן
+{
+  const rack = [t(1, 3), t(1, 4), t(1, 5, 0), t(1, 5, 1), t(1, 6), t(1, 7)];
+  const pk = AI.bestPacking(rack);
+  check('שני עותקים של אותה אבן נכנסים לשני צירופים', pk.used === 6 && pk.sets.length === 2);
+}
+
+// שני ג'וקרים, שני צירופים, ג'וקר אחד בכל אחד
+{
+  const rack = [t(0, 2), t(0, 3), J, t(2, 9), t(2, 10), J];
+  const pk = AI.bestPacking(rack);
+  check("שני ג'וקרים משמשים שני צירופים נפרדים", pk.used === 6 && pk.sets.length === 2);
+}
+
+/* --------------------------------------------------------------------- */
+
+section('הפותר המדויק (solver.js)');
+
+const S = globalThis.RummikubSolver;
+
+/** הפתרון חוקי: כל צירוף חוקי, כל אבני השולחן נשארו, והיד מתחלקת נכון */
+const solutionOk = (r, flat, hand) => r
+  && r.sets.every(T.isValidSet)
+  && T.sameMultiset([].concat(...r.sets), flat.concat(r.placed))
+  && T.sameMultiset(hand, r.rack.concat(r.placed));
+
+// פירוק סדרה כדי לבנות קבוצה: אדום 1-7 על השולחן, ביד כחול 4 ושחור 4
+{
+  const flat = [1, 2, 3, 4, 5, 6, 7].map((n) => t(1, n));
+  const hand = [t(2, 4), t(0, 4)];
+  const r = S.solve(flat, hand);
+  check('מפרק סדרה לשלוש ובונה קבוצה של 4', solutionOk(r, flat, hand) && r.placed.length === 2);
+}
+
+// גם עם ג'וקר על השולחן
+{
+  const flat = [t(3, 9), t(3, 10), J];
+  const hand = [t(3, 12), t(3, 13)];
+  const r = S.solve(flat, hand);
+  check("ממשיך סדרה עם ג'וקר עד הסוף", solutionOk(r, flat, hand) && r.placed.length === 2);
+}
+
+check('שולחן שאי אפשר לסדר מחזיר null', S.solve([t(0, 1), t(1, 5)], []) === null);
+
+{
+  const r = S.solve([], [t(0, 1), t(1, 5)]);
+  check('אין מהלך — היד נשארת כמו שהיא', r && r.placed.length === 0 && r.rack.length === 2);
+}
+
+// מול חיפוש ממצה על מקרים קטנים: תמיד חוקי, ואף פעם לא פחות
+{
+  const rng = T.mulberry32(2024);
+  let invalid = 0;
+  let worse = 0;
+  let n = 0;
+  for (let it = 0; it < 150; it++) {
+    const deck = T.fullDeck();
+    T.shuffle(deck, rng);
+    const table = [];
+    const want = 1 + Math.floor(rng() * 3);
+    for (let tries = 0; tries < 400 && table.length < want; tries++) {
+      const size = 3 + Math.floor(rng() * 3);
+      const pick = deck.slice(0, size);
+      if (T.isValidSet(pick)) { table.push(pick); deck.splice(0, size); } else T.shuffle(deck, rng);
+    }
+    const hand = deck.slice(0, 3 + Math.floor(rng() * 5));
+    const flat = [].concat(...table);
+    const r = S.solve(flat, hand);
+    n++;
+    if (!solutionOk(r, flat, hand)) { invalid++; continue; }
+    const all = flat.concat(hand);
+    const b = AI.bestPacking(all, { mustUse: all.map((_, i) => i < flat.length) });
+    if (r.placed.length < b.used - flat.length) worse++;
+  }
+  check(`${n} מקרים אקראיים: כל הפתרונות חוקיים`, invalid === 0);
+  check('הפותר אף פעם לא מניח פחות מהחיפוש הממצה', worse === 0);
+}
+
+// מהירות: שולחן מלא מסוף משחק אמיתי
+{
+  const game = new Rummikub({ players: 2, seed: 77 });
+  let turns = 0;
+  // עוצרים לפני הסוף, כשהשולחן גדול וליד עוד יש אבנים
+  while (!game.finished && turns < 120 && game.racks.every((r) => r.length > 4)) {
+    AI.playTurn(game, 'hard');
+    turns++;
+  }
+  const flat = [].concat(...game.table);
+  const hand = game.racks[game.turn];
+  const t0 = process.hrtime.bigint();
+  const r = S.solve(flat, hand);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  console.log(`    (שולחן של ${flat.length} אבנים, יד של ${hand.length}: ${ms.toFixed(1)}ms)`);
+  check('שולחן מלא נפתר בפחות מ-500ms', ms < 500 && solutionOk(r, flat, hand));
+}
+
+/* --------------------------------------------------------------------- */
+
+section('הזזת אבנים — אחת או כמה יחד (moves.js)');
+
+{
+  const M = globalThis.RummikubMoves;
+  const R = (i, tile) => ({ from: 'rack', setIndex: -1, tileIndex: i, tile });
+  const S = (si, ti, tile) => ({ from: 'table', setIndex: si, tileIndex: ti, tile });
+  const a = t(1, 3), b = t(1, 4), c = t(1, 5), x = t(0, 9), y = t(2, 9), z = t(3, 9);
+
+  // שלוש אבנים מהמגש לצירוף חדש בבת אחת
+  {
+    const work = { table: [], rack: [x, a, y, b, c], fresh: [] };
+    const r = M.apply(work, [R(4, c), R(1, a), R(3, b)], { kind: 'new' });
+    check('שלוש אבנים יוצאות לצירוף חדש אחד', r.ok && r.table.length === 1 && r.table[0].join() === [a, b, c].join());
+    check('המגש נשאר עם השאר, בסדר המקורי', r.rack.join() === [x, y].join());
+    check('שלושתן מסומנות כטריות', r.fresh.length === 3);
+    check('המצב המקורי לא השתנה', work.rack.length === 5 && !work.table.length);
+  }
+
+  // שתיים מהמגש לאמצע צירוף קיים
+  {
+    const work = { table: [[a, c]], rack: [b, x], fresh: [] };
+    const r = M.apply(work, [R(0, b)], { kind: 'set', setIndex: 0, insertAt: 1 });
+    check('אבן נכנסת בדיוק למקום שסומן', r.ok && r.table[0].join() === [a, b, c].join());
+  }
+
+  // הזזה בתוך אותו צירוף: insertAt נספר בין האבנים שנשארות
+  {
+    const work = { table: [[a, b, c, x]], rack: [], fresh: [] };
+    // מזיזים את a אחרי c: בין הנשארות [b,c,x] זה מקום 2
+    const r = M.apply(work, [S(0, 0, a)], { kind: 'set', setIndex: 0, insertAt: 2 });
+    check('הזזה ימינה בתוך צירוף נוחתת במקום הנכון', r.ok && r.table[0].join() === [b, c, a, x].join());
+    const same = M.apply(work, [S(0, 1, b)], { kind: 'set', setIndex: 0, insertAt: 1 });
+    check('הזזה למקום שבו האבן כבר נמצאת אינה מהלך', !same.ok && same.reason === 'noop');
+  }
+
+  // מקבוצה בשולחן ומהמגש יחד, וצירוף המקור שהתרוקן נעלם
+  {
+    const work = { table: [[x], [y, z, t(1, 9)]], rack: [a], fresh: [x] };
+    const r = M.apply(work, [S(0, 0, x), R(0, a)], { kind: 'set', setIndex: 1 });
+    check('צירוף שהתרוקן נמחק, והיעד שאחריו מתעדכן', r.ok && r.table.length === 1 && r.table[0].length === 5);
+    check('רק האבן מהמגש נוספה לטריות', r.fresh.filter((v) => v === a).length === 1 && r.fresh.length === 2);
+  }
+
+  // החזרה למגש — רק אם כל האבנים הונחו בתור הזה
+  {
+    const work = { table: [[a, b, c]], rack: [x], fresh: [a, b] };
+    const bad = M.apply(work, [S(0, 0, a), S(0, 2, c)], { kind: 'rack' });
+    check('אי אפשר להחזיר למגש אם אחת לא טרייה', !bad.ok && bad.reason === 'not-fresh');
+    const good = M.apply(work, [S(0, 0, a), S(0, 1, b)], { kind: 'rack', insertAt: 0 });
+    check('שתי אבנים טריות חוזרות למגש, לתחילתו', good.ok && good.rack.join() === [a, b, x].join() && good.table[0].join() === [c].join());
+    check('והן כבר לא טריות', good.ok && good.fresh.length === 0);
+  }
+
+  // שני ג'וקרים טריים חוזרים למגש — הטריות היא multiset
+  {
+    const work = { table: [[J, a, J]], rack: [], fresh: [J, J] };
+    const r = M.apply(work, [S(0, 0, J), S(0, 2, J)], { kind: 'rack' });
+    check("שני ג'וקרים טריים חוזרים יחד", r.ok && r.rack.length === 2 && r.fresh.length === 0);
+  }
+
+  // כל האבנים של צירוף היעד זזות — נוצר צירוף חדש במקום להיעלם
+  {
+    const work = { table: [[a, b]], rack: [c], fresh: [] };
+    const r = M.apply(work, [S(0, 0, a), S(0, 1, b), R(0, c)], { kind: 'set', setIndex: 0 });
+    check('יעד שהתרוקן הופך לצירוף חדש', r.ok && r.table.length === 1 && r.table[0].join() === [a, b, c].join());
+  }
+
+  check('בלי אבנים — אין מהלך', !M.apply({ table: [], rack: [a], fresh: [] }, [], { kind: 'new' }).ok);
+  {
+    const work = { table: [], rack: [a, b], fresh: [] };
+    const r = M.apply(work, [R(0, a), R(0, a)], { kind: 'new' });
+    check('אבן שנבחרה פעמיים זזה פעם אחת', r.ok && r.table[0].length === 1 && r.rack.length === 1);
+  }
+}
+
+/* --------------------------------------------------------------------- */
+
+section('טורניר של כמה סבבים (match.js)');
+
+{
+  const M = globalThis.RummikubMatch;
+
+  let m = M.create({ rounds: 3, players: 3 });
+  check('טורניר חדש: 3 סבבים, אפס לכולם', m.rounds === 3 && m.totals.join() === '0,0,0' && !M.over(m));
+  check('הסבב הראשון — מושב 0 פותח', M.firstOf(m) === 0 && M.roundNo(m) === 1);
+  check('מספר סבבים לא חוקי נופל לסבב אחד', M.create({ rounds: 4 }).rounds === 1);
+
+  m = M.record(m, [40, -25, -15], 0, 111);
+  check('הסך מצטבר', m.totals.join() === '40,-25,-15');
+  check('הפתיחה עוברת: בסבב השני פותח מושב 1', M.firstOf(m) === 1 && M.roundNo(m) === 2);
+  const again = M.record(m, [40, -25, -15], 0, 111);
+  check('אותו סבב לא נרשם פעמיים', again.history.length === 1 && again.totals.join() === '40,-25,-15');
+
+  m = M.record(m, [-30, 50, -20], 1, 222);
+  check('המוביל אחרי שני סבבים', M.leaders(m).join() === '1' && M.standings(m)[0].seat === 1);
+  m = M.record(m, [-5, -10, 15], 2, 333);
+  check('אחרי 3 סבבים הטורניר נגמר', M.over(m) && M.played(m) === 3 && M.roundNo(m) === 3);
+  check('סבב רביעי לא נרשם', M.record(m, [1, 2, -3], 0, 444).history.length === 3);
+  check('הטורניר עובר JSON כמו שהוא', M.valid(JSON.parse(JSON.stringify(m))));
+  check('נתונים שבורים נדחים', !M.valid({ v: 1, rounds: 3, players: 2, totals: [0], history: [] }) && !M.valid(null));
+
+  // תיקו בסך: מי שניצח יותר סבבים קודם בטבלה, אבל שניהם מובילים
+  let tie = M.create({ rounds: 3, players: 2 });
+  tie = M.record(tie, [10, -10], 0, 1);
+  tie = M.record(tie, [-30, 30], 1, 2);
+  tie = M.record(tie, [20, -20], 0, 3);
+  check('תיקו בסך: שני מובילים', M.leaders(tie).join() === '0,1');
+  check('בתיקו קודם מי שניצח יותר סבבים', M.standings(tie)[0].seat === 0);
+
+  // טורניר אמיתי מקצה לקצה, עם המנוע והיריב: הסך הוא סכום הסבבים
+  let real = M.create({ rounds: 3, players: 2 });
+  let sum = [0, 0];
+  let firsts = [];
+  while (!M.over(real)) {
+    const game = new Rummikub({ players: 2, seed: 4000 + M.played(real), first: M.firstOf(real) });
+    firsts.push(game.turn);
+    let turns = 0;
+    while (!game.finished && turns < 700) { AI.playTurn(game, 'normal'); turns++; }
+    const sc = game.finalScores();
+    sum = sum.map((v, i) => v + sc[i]);
+    real = M.record(real, sc, game.winner, game.seed);
+  }
+  check('שלושה סבבים אמיתיים: הסך הוא סכום הסבבים', real.totals.join() === sum.join());
+  check('הפתיחה התחלפה בין הסבבים', firsts.join() === '0,1,0');
+  check('בכל סבב הניקוד מתאפס בסכום (מה שהמפסיד מאבד המנצח מקבל)',
+    real.history.every((r) => r.winner < 0 || r.scores.reduce((a, b) => a + b, 0) === 0));
+}
+
+check('first במנוע: מושב 2 פותח', new Rummikub({ players: 3, seed: 5, first: 2 }).turn === 2);
+check('first מחוץ לטווח — מושב 0', new Rummikub({ players: 2, seed: 5, first: 7 }).turn === 0);
+
+/* --------------------------------------------------------------------- */
+
+section('מגש חופשי (rack-layout.js)');
+
+{
+  const L = globalThis.RummikubRackLayout;
+  const [a, b, c, d, e] = [11, 12, 13, 14, 15];
+  const _ = null;
+  const str = (x) => x.map((v) => (v == null ? '_' : v)).join(',');
+
+  check('compact מדלג על חורים', L.compact([a, _, b, _, _, c]).join() === [a, b, c].join());
+  check('positions: המשבצת של כל אבן', L.positions([_, a, _, b]).join() === '1,3');
+  check('trim מוריד חורים בסוף', str(L.trim([a, _, b, _, _])) === str([a, _, b]));
+
+  // אבן שיצאה משאירה חור; אבן חדשה נכנסת אחרי האחרונה
+  check('sync: מי שיצא משאיר חור', str(L.sync([a, b, c], [a, c])) === str([a, _, c]));
+  check('sync: אבן חדשה — אחרי האבן האחרונה', str(L.sync([a, _, c], [a, c, d])) === str([a, _, c, d]));
+  check('sync: שני ג\'וקרים נספרים כשניים', str(L.sync([-1, _, -1], [-1, -1, a])) === str([-1, _, -1, a]));
+  check('sync ממגש ריק: ברצף', str(L.sync([], [a, b, c])) === str([a, b, c]));
+
+  // place: הנחה לחור, והנחה על אבן שדוחפת עד החור הקרוב
+  check('place לחור', str(L.place([a, _, c], [b], 1)) === str([a, b, c]));
+  check('place על אבן דוחף עד החור הקרוב, לא יותר', str(L.place([a, b, _, c], [d], 0)) === str([d, a, b, c]));
+  check('place של שתיים ברצף', str(L.place([a, _, _, b], [c, d], 1)) === str([a, c, d, b]));
+  check('place מעבר לסוף משאיר חורים באמצע', str(L.place([a], [b], 3)) === str([a, _, _, b]));
+
+  // הזזה בתוך המגש = lift ואז place
+  const moved = L.place(L.lift([a, b, c, _, d], [0]), [a], 3);
+  check('הזזה בתוך המגש: האבן עוברת, השאר לא זז', str(moved) === str([_, b, c, a, d]));
+
+  check('packed: חור בין קבוצה לקבוצה', str(L.packed([[a, b], [], [c], [d, e]])) === str([a, b, _, c, _, d, e]));
+  check('cellCount: לפחות שתי שורות', L.cellCount([a, b], 8) === 16);
+  check('cellCount: שורה נוספת רק כשהמגש מלא', L.cellCount(new Array(16).fill(a), 8) === 24);
+  check('cellCount: אבן במשבצת האחרונה לא מוסיפה שורה', L.cellCount([a, ...new Array(14).fill(_), b], 8) === 16);
+
+  // קבוצה שלא נכנסת לסוף השורה עוברת לשורה הבאה — כשיש מקום
+  {
+    const g1 = [1, 2, 3, 4, 5], g2 = [6, 7, 8], g3 = [9, 10];
+    const neat = L.packed([g1, g2, g3], 8);
+    // שורה 1: g1 (5) — g2 (3) לא נכנס אחרי חור (5+1+3 > 8) ולכן בשורה 2
+    check('packed: קבוצה לא נחצית בין שורות', neat.indexOf(6) === 8 && neat.indexOf(9) === 12);
+    // 14 אבנים ב-8 עמודות: אם הסידור היפה צריך 3 שורות — מוותרים עליו
+    const big = L.packed([[1, 2, 3, 4, 5, 6], [7, 8, 9], [10, 11, 12], [13, 14]], 8);
+    check('packed: לא מוסיף שורה בשביל רווחים', Math.ceil(L.end(big) / 8) <= 2 && L.compact(big).length === 14);
+  }
+  check('same מתעלם מחורים בסוף', L.same([a, _, b, _], [a, _, b]) && !L.same([a, b], [b, a]));
+
+  // שום פעולה לא מאבדת או מכפילה אבן
+  {
+    let ok = true;
+    const rng = T.mulberry32(77);
+    let slots = [];
+    let pool = [];
+    for (let i = 0; i < 30; i++) pool.push(i);
+    let held = [];
+    for (let it = 0; it < 500 && ok; it++) {
+      const r = rng();
+      if (r < 0.3 && pool.length) { held = held.concat([pool.pop()]); slots = L.sync(slots, held); }
+      else if (r < 0.5 && held.length) { const k = Math.floor(rng() * held.length); held = held.filter((_, i) => i !== k); slots = L.sync(slots, held); }
+      else if (held.length) {
+        const pos = L.positions(slots);
+        const k = pos[Math.floor(rng() * pos.length)];
+        const t = slots[k];
+        slots = L.place(L.lift(slots, [k]), [t], Math.floor(rng() * 20));
+      }
+      if (L.compact(slots).slice().sort((x, y) => x - y).join() !== held.slice().sort((x, y) => x - y).join()) ok = false;
+      if (slots.some((t) => t === undefined)) ok = false;
+    }
+    check('500 פעולות אקראיות: אף אבן לא אבדה ולא הוכפלה', ok);
+  }
+}
 
 console.log(`\n${passed} עברו, ${failed} נכשלו`);
 process.exit(failed ? 1 : 0);

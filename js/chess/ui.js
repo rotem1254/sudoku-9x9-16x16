@@ -42,22 +42,7 @@
   /* אחסון                                                                  */
   /* --------------------------------------------------------------------- */
 
-  const store = {
-    ok: (() => {
-      try { localStorage.setItem('__p', '1'); localStorage.removeItem('__p'); return true; }
-      catch (e) { return false; }
-    })(),
-    read(k, d) {
-      if (!this.ok) return d;
-      try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : d; }
-      catch (e) { return d; }
-    },
-    write(k, v) {
-      if (!this.ok) return;
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
-    },
-    remove(k) { if (this.ok) { try { localStorage.removeItem(k); } catch (e) {} } },
-  };
+  const store = window.LocalStore;
 
   const DEFAULT_PREFS = {
     theme: 'auto',
@@ -191,6 +176,7 @@
   function pieceSpan(piece) {
     const s = document.createElement('span');
     s.className = 'ch-pc ' + Chess.colorOf(piece);
+    s.setAttribute('aria-hidden', 'true');
     s.innerHTML = Pieces.svg(Chess.colorOf(piece), Chess.typeOf(piece));
     return s;
   }
@@ -238,6 +224,7 @@
   /* --------------------------------------------------------------------- */
 
   function buildBoard() {
+    const hadFocus = el.board.contains(document.activeElement);
     el.board.textContent = '';
     state.squares.clear();
     const flip = state.orient === 'b';
@@ -251,15 +238,24 @@
         b.className = 'ch-sq' + ((f + rank) % 2 === 1 ? ' is-dark' : '');
         b.dataset.sq = name;
         b.setAttribute('role', 'gridcell');
+        b.setAttribute('aria-selected', 'false');
+        // השם ("לבן רגלי ב-e2") נכתב ב-render לטקסט נסתר — לא aria-label,
+        // כדי שגם הקואורדינטה הנראית תהיה חלק מהשם (שליטה קולית)
+        const name0 = document.createElement('span');
+        name0.className = 'sr-only ch-name';
+        b.appendChild(name0);
+        // הקואורדינטות מצוירות, אבל השם של המשבצת כבר בטקסט הנסתר
         if (i === 7) {
           const c = document.createElement('span');
           c.className = 'ch-coord file';
+          c.setAttribute('aria-hidden', 'true');
           c.textContent = FILES[f];
           b.appendChild(c);
         }
         if (j === 0) {
           const c = document.createElement('span');
           c.className = 'ch-coord rank';
+          c.setAttribute('aria-hidden', 'true');
           c.textContent = String(rank);
           b.appendChild(c);
         }
@@ -267,6 +263,21 @@
         state.squares.set(name, b);
       }
     }
+    // שורות לקורא המסך ופוקוס נודד: Tab אחד נכנס ללוח (במקום 64), החצים זזים
+    const cells = Array.from(state.squares.values());
+    window.A11yGrid.rows(el.board, cells, 8);
+    if (!state.squares.has(state.focusSq)) state.focusSq = state.orient === 'b' ? 'e8' : 'e1';
+    roveTo(state.focusSq, hadFocus);
+  }
+
+  /** מעביר את הפוקוס הנודד למשבצת (ואת הפוקוס עצמו, אם focus). */
+  function roveTo(name, focus) {
+    const cells = Array.from(state.squares.values());
+    const sqEl = state.squares.get(name);
+    if (!sqEl) return;
+    state.focusSq = name;
+    window.A11yGrid.rove(cells, cells.indexOf(sqEl));
+    if (focus) window.A11yGrid.focus(sqEl);
   }
 
   function render() {
@@ -290,6 +301,7 @@
       }
       const t = targetSet.get(name);
       sqEl.classList.toggle('is-sel', state.selected === name);
+      sqEl.setAttribute('aria-selected', state.selected === name ? 'true' : 'false');
       sqEl.classList.toggle('is-target', !!t && state.prefs.showMoves);
       sqEl.classList.toggle('is-capture', !!t && !!t.captured);
       sqEl.classList.toggle('is-last', !!state.lastMove && (state.lastMove.from === name || state.lastMove.to === name));
@@ -297,7 +309,8 @@
       sqEl.classList.toggle('is-hint', !!state.hint && (state.hint.from === name || state.hint.to === name));
 
       const label = (piece ? (piece === piece.toUpperCase() ? 'לבן ' : 'שחור ') + PIECE_NAMES[piece.toLowerCase()] + ' ב-' : '') + name;
-      sqEl.setAttribute('aria-label', label);
+      const nameEl = sqEl.querySelector('.ch-name');
+      if (nameEl.textContent !== label) nameEl.textContent = label;
     });
 
     renderPlayers();
@@ -728,8 +741,23 @@
     if (state.selected && name !== state.selected && tryMove(name, true)) return;
     if (ownPiece(name)) select(state.selected === name ? null : name);
     else select(null);
-    const again = state.squares.get(name);
-    if (again) again.focus();
+    roveTo(name, true);
+  });
+
+  // חצים, Home/End (ועם Ctrl — פינות הלוח) בתוך הלוח
+  el.board.addEventListener('keydown', (e) => {
+    const sqEl = e.target.closest && e.target.closest('.ch-sq');
+    if (!sqEl) return;
+    const cells = Array.from(state.squares.values());
+    const to = window.A11yGrid.target(e.key, cells.indexOf(sqEl), 8, 64, e.ctrlKey || e.metaKey);
+    if (to < 0) return;
+    e.preventDefault();
+    roveTo(cells[to].dataset.sq, true);
+  });
+  // פוקוס מעכבר או מ-Tab — המשבצת הזו היא עכשיו נקודת הכניסה ללוח
+  el.board.addEventListener('focusin', (e) => {
+    const sqEl = e.target.closest && e.target.closest('.ch-sq');
+    if (sqEl && sqEl.dataset.sq !== state.focusSq) roveTo(sqEl.dataset.sq, false);
   });
 
   document.addEventListener('keydown', (e) => {

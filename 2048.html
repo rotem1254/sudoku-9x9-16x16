@@ -2,10 +2,29 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="app-version" content="e4d38659">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#eef0f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0a0c14" media="(prefers-color-scheme: dark)">
   <meta name="description" content="2048 בדפדפן — מחליקים אריחים, ממזגים זוגות ומגיעים ל-2048. מקלדת והחלקה, מותאם לטלפון.">
+  <!-- share:start — נוצר ע"י tools/make-share.js, לא לערוך ידנית -->
+  <link rel="canonical" href="https://sudoku-9x9-16x16.vercel.app/2048">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="מרכז המשחקים">
+  <meta property="og:locale" content="he_IL">
+  <meta property="og:url" content="https://sudoku-9x9-16x16.vercel.app/2048">
+  <meta property="og:title" content="2048 · מרכז המשחקים">
+  <meta property="og:description" content="2048 בדפדפן — מחליקים אריחים, ממזגים זוגות ומגיעים ל-2048. מקלדת והחלקה, מותאם לטלפון.">
+  <meta property="og:image" content="https://sudoku-9x9-16x16.vercel.app/og/2048.jpg?v=fb814cd3">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="2048 — מחליקים, ממזגים ומגיעים ל-2048">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="2048 · מרכז המשחקים">
+  <meta name="twitter:description" content="2048 בדפדפן — מחליקים אריחים, ממזגים זוגות ומגיעים ל-2048. מקלדת והחלקה, מותאם לטלפון.">
+  <meta name="twitter:image" content="https://sudoku-9x9-16x16.vercel.app/og/2048.jpg?v=fb814cd3">
+  <!-- share:end -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,8 +32,11 @@
   <title>2048 · מרכז המשחקים</title>
   <link rel="icon" href="icon.svg?v=eb3fe95c" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=33891005">
-  <link rel="manifest" href="manifest.webmanifest?v=50d6ac7f">
-  <link rel="stylesheet" href="css/theme.css?v=e00fcd10">
+  <link rel="manifest" href="manifest.webmanifest?v=13a3ee58">
+  <!-- הגופנים מתגלים רק אחרי שה-CSS נטען; preload מתחיל להוריד אותם מיד -->
+  <link rel="preload" href="fonts/rubik-hebrew.woff2?v=197b6dbe" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/rubik-latin.woff2?v=691cd1d9" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/theme.css?v=b9722551">
   <link rel="stylesheet" href="css/2048.css?v=59310f13">
 </head>
 <body>
@@ -22,9 +44,12 @@
 <a class="skip-link" href="#main">דילוג לתוכן</a>
 <p class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></p>
 
-<div class="app">
+<!-- כל הממשק הוא התוכן הראשי (role="main"): לוח, סטטוס, כלים ופאנלים.
+     הסימנייה "דילוג לתוכן" מובילה ישר ללוח עצמו (#main) -->
+<div class="app" role="main">
 
-  <header class="topbar">
+  <div class="topbar">
+    <h1 class="sr-only">2048</h1>
     <a class="logo" href="index.html" title="חזרה למרכז המשחקים">
       <svg class="logo-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       <span class="logo-mark" aria-hidden="true"></span>
@@ -45,7 +70,7 @@
         <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>
       </button>
     </div>
-  </header>
+  </div>
 
   <div class="statusbar">
     <div class="stat">
@@ -62,20 +87,20 @@
     </div>
   </div>
 
-  <main class="g2-stage" id="main" tabindex="-1">
+  <div class="g2-stage" id="main" tabindex="-1">
     <!--
       הלוח מוגדר LTR בכוונה: הדף כולו RTL, אבל ההחלקה חייבת ללכת
       שמאל=עמודה 0 כמו בלוגיקת המנוע, והאריחים ממוקמים לפי תאי הרקע.
     -->
-    <div class="board" id="board" dir="ltr" role="grid" aria-label="לוח המשחק"></div>
+    <div class="board" id="board" dir="ltr" role="group" aria-label="לוח המשחק"></div>
     <p class="g2-hint">מחליקים באצבע או בחצים · מטרה: אריח 2048</p>
-  </main>
+  </div>
 
-  <footer class="footer">
+  <div class="footer">
     <button type="button" class="link-btn" id="btnNew">משחק חדש</button>
     <span class="footer-sep">·</span>
     <span id="footerInfo">—</span>
-  </footer>
+  </div>
 </div>
 
 <!-- ==================== סוף משחק ==================== -->
@@ -141,7 +166,7 @@
 <div class="modal" id="helpModal" hidden>
   <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2 class="modal-title" id="helpTitle">איך משחקים</h2>
-    <div class="help-body">
+    <div class="help-body" tabindex="0" role="region" aria-label="ההוראות">
       <p><b>המטרה</b> — למזג אריחים עד שמגיעים לאריח <b>2048</b>.</p>
       <p><b>מהלך</b> — כל החלקה מזיזה את <b>כל</b> האריחים לאותו כיוון, עד הקצה.</p>
       <p><b>מיזוג</b> — שני אריחים שווים שנפגשים מתאחדים לאריח כפול, והערך שלו
@@ -176,11 +201,12 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="js/announce.js?v=b637ed5a"></script>
-<script src="js/sw-register.js?v=89122463"></script>
+<script src="js/sw-register.js?v=9d32935b"></script>
 <script src="js/modal.js?v=66375e94"></script>
 <script src="js/howto.js?v=1ebd845d"></script>
 <script src="js/haptics.js?v=88d431f4"></script>
 <script src="js/2048/engine.js?v=941fe738"></script>
-<script src="js/2048/ui.js?v=8759ba08"></script>
+<script src="js/local-store.js?v=a7b2be31"></script>
+<script src="js/2048/ui.js?v=f363706a"></script>
 </body>
 </html>

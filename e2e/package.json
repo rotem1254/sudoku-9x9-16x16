@@ -1,0 +1,16 @@
+{
+  "name": "games-hub-e2e",
+  "private": true,
+  "description": "בדיקות דפדפן למרכז המשחקים — לא חלק מהאתר עצמו (שאין לו תלויות)",
+  "scripts": {
+    "test": "playwright test",
+    "serve": "node server.js",
+    "lint": "cd .. && eslint -c e2e/eslint.config.js js sw.js"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "9.39.5",
+    "globals": "16.5.0"
+  }
+}

@@ -44,6 +44,14 @@
    *                הוספות, ולכן תמיד שווה או טוב יותר מ-extend
    *
    * מדדתי את ההבדל, לא הנחתי אותו: ראו את הדו-קרבות ב-test-rummikub.js
+   * ואת הזירה המלאה ב-tools/rummikub-arena.js. מאז שהסידור מחדש עבר
+   * לפותר המדויק (solver.js), "קשה" מנצח את "בינוני" כמעט תמיד.
+   *
+   * ניסיתי גם רמת "מומחה" מעל זה — הנחה לפי נקודות, שמירת צירופים
+   * כרזרבה, הסתכלות קדימה על תור היריב (Monte Carlo על ידיים אפשריות),
+   * הערכת מירוץ ליציאה. אף אחד מהם לא ניצח את "קשה" באופן מובהק
+   * (50%–52% על מאות משחקים), ולכן הם לא נכנסו: כשהיריב מסדר מחדש את
+   * כל השולחן בכל תור, משנה רק *אילו* אבנים על השולחן, לא איך הן מסודרות
    */
   const LEVELS = {
     easy: { extend: false, hesitate: 0.4, repack: false },
@@ -79,6 +87,28 @@
     const out = [];
     const jokerCount = jokerIdx.length;
 
+    /*
+     * כל עותק אפשרי של הצירוף. לכל אבן יש עד שני עותקים, ופעם הצירוף נבנה
+     * רק מהעותק הראשון — ואז שני צירופים שצריכים כל אחד אדום 5 (3-4-5 ו-5-6-7)
+     * לא יכלו לחיות יחד, גם כשהיו ביד שני אדומים 5. כך גם בג'וקרים: שני
+     * צירופים עם ג'וקר אחד כל אחד קיבלו את *אותו* ג'וקר. הפותר המדויק
+     * (solver.js) חשף את זה: הוא מצא יותר מהחיפוש ה"ממצה" ב-15% מהעמדות
+     */
+    const jokerChoices = (k) => {
+      if (!k) return [[]];
+      if (k === 1) return jokerIdx.map((i) => [i]);
+      return k === 2 && jokerCount >= 2 ? [jokerIdx.slice(0, 2)] : [];
+    };
+    const emit = (slots, k) => {
+      const partial = [[]];
+      for (const alts of slots) {
+        const nextPartial = [];
+        for (const p of partial) for (const i of alts) nextPartial.push(p.concat([i]));
+        partial.splice(0, partial.length, ...nextPartial);
+      }
+      for (const p of partial) for (const js of jokerChoices(k)) out.push(p.concat(js));
+    };
+
     /* --- קבוצות: אותו מספר, צבעים שונים --- */
     for (let n = 1; n <= MAX_NUMBER; n++) {
       const colorsWith = [];
@@ -92,7 +122,7 @@
           if (size < 3 || size > COLOR_COUNT) continue;
           if (!sub.length) continue; // צירוף מג'וקרים בלבד אינו צירוף
           const idx = sub.map((c) => byCN[c][n][0]).concat(jokerIdx.slice(0, j));
-          if (T.isGroup(idx.map((i) => tiles[i]))) out.push(idx);
+          if (T.isGroup(idx.map((i) => tiles[i]))) emit(sub.map((c) => byCN[c][n]), j);
         }
       }
     }
@@ -102,15 +132,16 @@
       for (let start = 1; start <= MAX_NUMBER - 2; start++) {
         for (let len = 3; start + len - 1 <= MAX_NUMBER; len++) {
           const idx = [];
+          const slots = [];
           let need = 0;
           for (let n = start; n < start + len; n++) {
-            if (byCN[c][n].length) idx.push(byCN[c][n][0]);
+            if (byCN[c][n].length) { idx.push(byCN[c][n][0]); slots.push(byCN[c][n]); }
             else need++;
           }
           if (need > jokerCount) break; // ארוך יותר רק יחמיר
           if (!idx.length) continue;
           const full = idx.concat(jokerIdx.slice(0, need));
-          if (T.isRun(full.map((i) => tiles[i]))) out.push(full);
+          if (T.isRun(full.map((i) => tiles[i]))) emit(slots, need);
         }
       }
     }
@@ -251,14 +282,18 @@
   /* --------------------------------------------------------------------- */
 
   /*
-   * תקציב הצמתים לסידור מחדש. מכויל כך שהתור האיטי ביותר נשאר בסדר גודל
-   * של כמה מילישניות גם על שולחן מלא — נמדד, לא מנוחש
+   * תקציב צמתים לחיפוש על יד גדולה (למשל "סדר לצירופים" בממשק). הסידור
+   * מחדש של השולחן כבר לא משתמש בו — הוא עובר דרך הפותר המדויק
    */
   const REPACK_NODES = 20000;
 
   /**
-   * מסדר את השולחן מחדש יחד עם היד, כדי לשחק כמה שיותר אבנים מהיד.
-   * כל אבני השולחן חייבות להישאר על השולחן — זה בדיוק mustUse.
+   * מסדר את השולחן מחדש יחד עם היד, כדי להניח מהיד כמה שיותר אבנים.
+   * כל אבני השולחן נשארות על השולחן.
+   *
+   * העבודה עצמה ב-solver.js: תכנון דינמי מדויק, בלי תקציב. החיפוש הקודם
+   * נעצר אחרי 20,000 צמתים, ובדיוק על שולחן מלא — כשהסידור מחדש שווה הכי
+   * הרבה — הוא החמיץ מהלכים, כולל מהלכים שמרוקנים את היד כולה.
    *
    * **כשחוק נעילת הג'וקר פעיל**, צירוף שיש בו ג'וקר יוצא מהחישוב לגמרי:
    * אי אפשר לקחת ממנו דבר ואי אפשר לסדר אותו מחדש, ולכן הוא נשאר בצד
@@ -274,27 +309,12 @@
     const frozen = lock ? table.filter((s) => s.some(T.isJoker)) : [];
     const movable = lock ? table.filter((s) => !s.some(T.isJoker)) : table;
 
-    const tableTiles = [].concat(...movable);
-    const all = tableTiles.concat(rack);
-
-    const mustUse = all.map((_, i) => i < tableTiles.length);
-    const packing = bestPacking(all, { mustUse, maxNodes: REPACK_NODES });
-    if (!packing.sets.length && tableTiles.length) return null;
-
-    const usedIdx = new Set([].concat(...packing.sets));
-    const placed = [];
-    const left = [];
-    rack.forEach((tile, i) => {
-      if (usedIdx.has(tableTiles.length + i)) placed.push(tile);
-      else left.push(tile);
-    });
-    if (!placed.length) return null;
-
+    const res = global.RummikubSolver.solve([].concat(...movable), rack);
+    if (!res || !res.placed.length) return null;
     return {
-      table: frozen.map((s) => s.slice())
-        .concat(packing.sets.map((set) => set.map((i) => all[i]))),
-      rack: left,
-      placed,
+      table: frozen.map((s) => s.slice()).concat(res.sets),
+      rack: res.rack,
+      placed: res.placed,
     };
   }
 

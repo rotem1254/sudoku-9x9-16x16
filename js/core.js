@@ -579,7 +579,10 @@
    *
    * @param {number} size 9 או 16
    * @param {string} difficulty easy|medium|hard|expert
-   * @param {object} [opts] { seed, onProgress(0..1), variant }
+   * @param {object} [opts] { seed, onProgress(0..1), variant, deterministic }
+   *   deterministic — בלי תקציב זמן: אותו זרע נותן אותו לוח בכל מכשיר.
+   *   בלי זה טלפון איטי עוצר את ההסרה מוקדם יותר ומקבל לוח אחר (האתגר
+   *   היומי נשען על זה). ב-9×9 ההסרה המלאה לוקחת עשרות מילישניות ממילא
    */
   async function generatePuzzle(size, difficulty, opts) {
     const o = opts || {};
@@ -614,7 +617,7 @@
 
     for (let k = 0; k < order.length; k++) {
       if (clues <= target) break;
-      if (Date.now() - started > conf.timeBudget) break; // עוצרים בזמן סביר
+      if (!o.deterministic && Date.now() - started > conf.timeBudget) break; // עוצרים בזמן סביר
 
       const idx = order[k];
       const val = puzzle[idx];

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sudoku-9x9-16x16.vercel.app/sitemap.xml

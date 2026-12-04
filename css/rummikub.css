@@ -165,6 +165,40 @@
   transition: none;
 }
 
+/* רוח של כמה אבנים: שורה חופפת עם מונה. המעטפת עצמה שקופה — הצל על
+ * כל אבן בנפרד, כמו ערימה שמחזיקים ביד */
+.drag-ghost.drag-group {
+  display: flex;
+  align-items: center;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.drag-group .tile {
+  flex: none;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .95),
+    inset 0 -2.5px 0 rgba(0, 0, 0, .16),
+    0 2px 0 var(--tile-side),
+    0 14px 22px -6px rgba(0, 0, 0, .45);
+}
+.drag-count {
+  position: absolute;
+  top: -10px;
+  inset-inline-start: -10px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 system-ui, sans-serif;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, .3);
+}
+
 @keyframes tileDrop {
   0% { transform: translateY(-10px) scale(1.12); opacity: .5; }
   100% { transform: none; opacity: 1; }
@@ -259,9 +293,58 @@
   font-size: 1rem; font-weight: 800;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  color: var(--opp-color);
+  /* צבע השחקן, מוכהה מעט לכיוון הטקסט — הצבע הטהור (אדום, צהוב) לא עומד
+     בניגודיות 4.5:1 על הרקע הבהיר */
+  color: color-mix(in srgb, var(--opp-color) 72%, var(--text));
 }
 .opp-count small { font-size: .58rem; font-weight: 600; color: var(--muted); }
+
+/* הניקוד המצטבר בטורניר — ליד השם, כמו בטבלה שכותבים בצד */
+.opp-total {
+  font-size: .66rem;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(0, 0, 0, .05));
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------- טבלת טורניר -------------------------------- */
+
+.match-table {
+  grid-column: 1 / -1; /* בתוך win-stats, שהוא רשת של שתי עמודות */
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.match-row {
+  display: grid;
+  grid-template-columns: 1fr 4.5em 4.5em;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(0, 0, 0, .04));
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.match-row .num { text-align: center; }
+.match-row .total { font-weight: 800; font-size: 1.05rem; }
+.match-head {
+  background: none;
+  border: 0;
+  padding-block: 0;
+  font-size: .68rem;
+  color: var(--muted);
+}
+.match-head span:not(:first-child) { text-align: center; }
+.match-row.is-lead {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+}
+.match-row.is-lead .total { color: var(--success); }
 
 .opp.is-turn {
   border-color: color-mix(in srgb, var(--opp-color) 70%, transparent);
@@ -514,10 +597,18 @@
 .rack {
   --tile-w: 42px;
   --row-h: calc(var(--tile-w) * 1.42 + 7px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 7px 3px;
+  /*
+   * מגש חופשי: רשת של משבצות ולא שורה זורמת. כל אבן במשבצת משלה, ורווח
+   * שהשארת נשאר רווח. --cols נמדד מהרוחב בפועל (ui.js). גובה השורה ועוד
+   * הרווח שווים בדיוק ל---row-h, כדי שהאבנים יישבו על המדפים המצוירים
+   */
+  --cols: 10;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--tile-w));
+  grid-auto-rows: calc(var(--tile-w) * 1.42 + 4px);
+  justify-content: center;
+  align-items: start;
+  gap: 3px 3px;
   min-height: calc(var(--row-h) + 6px);
   padding: 6px 6px 3px;
   border-radius: 11px;
@@ -531,6 +622,43 @@
   transition: box-shadow .18s;
 }
 .rack .tile { margin-bottom: 4px; }
+
+/* משבצת ריקה: כמעט בלתי נראית — שקע עדין במדף, שלא יתחרה באבנים */
+.rack-slot {
+  width: var(--tile-w);
+  height: calc(var(--tile-w) * 1.42);
+  border-radius: calc(var(--tile-w) * 0.2);
+  background: rgba(0, 0, 0, .07);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .18);
+  transition: background .15s, box-shadow .15s;
+}
+/* בזמן גרירה המשבצות מתגלות, כדי שיראו לאן אפשר להניח */
+.rack.is-target .rack-slot { background: rgba(255, 236, 200, .1); }
+.rack-slot.is-slot-target {
+  background: rgba(255, 212, 94, .22);
+  box-shadow: inset 0 0 0 2px #ffd45e, 0 0 12px rgba(255, 212, 94, .45);
+}
+/* הנחה על אבן: היא תידחף קדימה — מסומנת בזהב וזזה מעט לכיוון הדחיפה
+ * (ב-RTL "קדימה" הוא שמאלה). לא ::after — שם יושבת נקודת הצבע של האבן */
+.rack .tile.is-slot-target {
+  transform: translateX(-7px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .95),
+    0 0 0 2.5px #ffd45e,
+    0 0 12px rgba(255, 212, 94, .6);
+  transition: transform .12s var(--ease);
+}
+
+/* האבן שנמשכה: נוחתת עם הבהוב קצר, כדי שיראו איפה היא */
+@keyframes tileDrawn {
+  0% { transform: translateY(-14px) scale(1.1); box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px var(--accent-soft); }
+  60% { transform: none; box-shadow: 0 0 0 3px var(--accent), 0 0 10px 2px transparent; }
+  100% { transform: none; }
+}
+.rack .tile.is-drawn { animation: tileDrawn 1.2s var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  .rack .tile.is-drawn { animation: none; box-shadow: 0 0 0 3px var(--accent); }
+}
 .rack.is-target {
   box-shadow: inset 0 0 0 2.5px #ffd45e, inset 0 4px 9px rgba(0, 0, 0, .55), 0 0 16px rgba(255, 212, 94, .35);
 }
@@ -807,4 +935,79 @@
   .rk-actions .tool:not(.is-primary) span { display: none; }
   .table-area .tile, .table-scroll { --tile-w: 28px; }
   .rack, .rack .tile { --tile-w: 30px; }
+}
+
+/* ---------------------------- רגעי משחק --------------------------------- */
+
+/* גב של אבן שיריב משך — עף מהבריכה אל הצ'יפ שלו */
+.fly-back {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 900;
+  width: 30px;
+  height: 42px;
+  border-radius: 6px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .25) 0 22%, transparent 23%),
+    linear-gradient(160deg, #6f86ff, #4651d8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 6px 14px rgba(0, 0, 0, .35);
+}
+
+/* יריב שיצא — הצ'יפ שלו זוהר */
+.opp.is-winner {
+  border-color: var(--opp-color);
+  animation: oppWin 1.2s var(--ease) 2;
+}
+@keyframes oppWin {
+  0%, 100% { box-shadow: var(--highlight), var(--shadow-md); transform: none; }
+  50% { box-shadow: 0 0 0 3px var(--opp-color), 0 0 22px var(--opp-color); transform: scale(1.04); }
+}
+
+/* "יצאת!" — מעל השולחן, לפני טבלת הסיום */
+.goout {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+  text-align: center;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .38), transparent);
+  animation: gooutIn .35s var(--ease) both, gooutOut .5s ease-in 1.9s forwards;
+}
+.goout-title {
+  font-size: clamp(2.1rem, 10vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .25), 0 0 26px rgba(0, 0, 0, .45);
+  animation: gooutPop .55s var(--spring) both;
+}
+.goout.is-mine .goout-title {
+  background: linear-gradient(180deg, #fff6d0, #ffd45e 55%, #f0a92b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgba(120, 70, 0, .45)) drop-shadow(0 0 18px rgba(255, 200, 80, .55));
+}
+.goout-sub {
+  font-size: .95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
+}
+@keyframes gooutIn { from { opacity: 0; } }
+@keyframes gooutOut { to { opacity: 0; } }
+@keyframes gooutPop {
+  0% { transform: scale(.4); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goout, .goout-title, .opp.is-winner { animation: none; }
 }

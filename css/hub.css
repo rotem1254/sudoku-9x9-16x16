@@ -68,6 +68,9 @@
  * מתחת. שתי עמודות כבר בטלפון — 13 משחקים ברשימה אחת היו גלילה ארוכה
  * מדי, ובאריח העין מוצאת את המשחק לפי הצבע והאיור עוד לפני הקריאה.
  */
+/* התוכן הראשי של המרכז: אותו מרווח כמו בין חלקי .app שהוא יושב בתוכו */
+.hub-main { display: flex; flex-direction: column; gap: var(--gap); outline: none; }
+
 .hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -667,6 +670,169 @@
   box-shadow: var(--highlight), 0 22px 44px -16px rgba(0, 0, 0, .8), 0 0 0 1px rgba(125, 138, 255, .2);
 }
 
+/* ----------------------------- האתגר היומי ------------------------------ */
+.daily-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 2px;
+  padding: 10px 12px 10px 10px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #ff8a3d 16%, transparent), transparent 60%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, #ff8a3d 28%, var(--line));
+  border-radius: 20px;
+  box-shadow: var(--highlight), var(--shadow-md);
+  color: inherit;
+  text-decoration: none;
+  transition: transform .3s var(--spring), box-shadow .25s var(--ease);
+  animation: tileIn .5s var(--ease) backwards;
+}
+.daily-card:active { transform: scale(.985); }
+@media (hover: hover) {
+  .daily-card:hover { transform: translateY(-2px); box-shadow: var(--highlight), var(--shadow-lg); }
+}
+/* דף לוח שנה קטן — חודש ומספר היום */
+.daily-card-icon {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 50px;
+  height: 54px;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 6px 14px -6px rgba(255, 110, 40, .55);
+  text-align: center;
+}
+.daily-card-month {
+  padding: 3px 0 2px;
+  background: linear-gradient(180deg, #ff9a4d, #f06a24);
+  color: #fff;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.daily-card-day {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: #1b1d24;
+  font-size: 1.35rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.daily-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.daily-card-title { font-size: 1rem; font-weight: 800; }
+.daily-card-sub { font-size: .76rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daily-card-status,
+.daily-card-streak {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.daily-card-status { background: linear-gradient(180deg, #ff9a4d, #f06a24); color: #fff; box-shadow: 0 4px 10px -4px rgba(240, 106, 36, .7); }
+.daily-card.is-live .daily-card-status { background: var(--accent-fill, var(--accent)); box-shadow: 0 4px 10px -4px var(--accent-glow, rgba(79, 93, 255, .6)); }
+.daily-card.is-done .daily-card-status { background: var(--success-soft); color: var(--success); box-shadow: none; }
+.daily-card-streak { background: color-mix(in srgb, #ff8a3d 15%, transparent); color: color-mix(in srgb, #ff8a3d 55%, var(--text)); }
+.daily-card-go { flex: none; width: 18px; height: 18px; color: var(--muted); }
+
+@media (max-width: 380px) {
+  .daily-card { gap: 9px; }
+  .daily-card-go { display: none; }
+}
+
+/* ---------------------------- גיבוי ההתקדמות ---------------------------- */
+/* תזכורת שקטה מתחת לכותרת — מופיעה רק כשיש באמת מה לאבד ולא גובה מזמן */
+.backup-nudge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 2px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 14%, var(--surface)), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line));
+  border-radius: 18px;
+  box-shadow: var(--highlight), var(--shadow-sm);
+  animation: tileIn .5s var(--ease) backwards;
+}
+.backup-nudge-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  color: color-mix(in srgb, var(--gold) 55%, var(--text));
+}
+.backup-nudge-text { flex: 1; margin: 0; font-size: .8rem; line-height: 1.45; color: var(--text-2); }
+.backup-nudge-text strong { color: var(--text); }
+.backup-nudge-actions { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.btn-small { min-height: 38px; padding: 0 16px; font-size: .84rem; border-radius: 12px; }
+.backup-nudge .link-btn { font-size: .72rem; }
+
+@media (max-width: 380px) {
+  .backup-nudge { flex-wrap: wrap; }
+  .backup-nudge-actions { flex-direction: row; width: 100%; justify-content: flex-end; gap: 10px; }
+}
+
+/* החלון */
+.backup-card { max-width: 380px; }
+.backup-badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  background: linear-gradient(150deg, #6f86ff, #4f5dff 55%, #3a3fd6);
+  color: #fff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .3), inset 0 -3px 0 rgba(0, 0, 0, .15), 0 12px 26px -10px rgba(79, 93, 255, .7);
+}
+.backup-badge svg { width: 32px; height: 32px; stroke-width: 2.2; }
+
+.backup-status {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  text-align: start;
+}
+.backup-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: .84rem;
+}
+.backup-row + .backup-row { border-top: 1px solid var(--line); }
+.backup-row dt { color: var(--text-2); }
+.backup-row dd { margin: 0; font-weight: 700; text-align: end; }
+.backup-row dd.is-good { color: var(--success); }
+.backup-row dd.is-warn { color: color-mix(in srgb, var(--gold) 60%, var(--text)); }
+
+.backup-persist { display: block; margin: 8px auto 0; font-size: .8rem; }
+.backup-tip { margin: 10px 0 0; font-size: .78rem; color: var(--text-2); line-height: 1.45; }
+
+.backup-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 18px; }
+.backup-actions .link-btn { align-self: center; font-size: .82rem; }
+
+.backup-games {
+  margin: -4px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 /* ------------------------------ טלפון לרוחב ------------------------------ */
 /* הכותרת מצטמצמת לשורה קצרה, והאריחים — ארבעה בשורה, נמוכים יותר — כבר
    בגלילה הראשונה. האריח המוצג תופס שני טורים ושורה אחת בלבד */
@@ -684,4 +850,7 @@
   .game-card.is-featured .game-desc { -webkit-line-clamp: 2; font-size: .76rem; }
   .game-tags .tag:not([id]) { display: none; }
   .game-card.is-featured .game-tags .tag:not([id]) { display: none; }
+  .backup-nudge { margin-top: 8px; padding: 8px 12px; }
+  .daily-card { margin-top: 8px; padding: 7px 12px 7px 8px; }
+  .daily-card-icon { width: 42px; height: 44px; }
 }

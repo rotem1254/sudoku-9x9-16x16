@@ -37,40 +37,7 @@
   /* אחסון                                                                  */
   /* --------------------------------------------------------------------- */
 
-  const store = {
-    ok: (() => {
-      try {
-        localStorage.setItem('__p', '1');
-        localStorage.removeItem('__p');
-        return true;
-      } catch (e) {
-        return false;
-      }
-    })(),
-    read(key, fallback) {
-      if (!this.ok) return fallback;
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch (e) {
-        return fallback;
-      }
-    },
-    write(key, value) {
-      if (!this.ok) return;
-      try {
-        localStorage.setItem(key, JSON.stringify(value));
-      } catch (e) {
-        /* מלא או חסום — ממשיכים בלי שמירה */
-      }
-    },
-    remove(key) {
-      if (!this.ok) return;
-      try {
-        localStorage.removeItem(key);
-      } catch (e) {}
-    },
-  };
+  const store = window.LocalStore;
 
   const DIFF_LABELS = { easy: 'קל', medium: 'בינוני', hard: 'קשה', expert: 'מומחה' };
 
@@ -231,6 +198,8 @@
     const d = document.createElement('div');
     d.className = 'card' + (faceUp ? (Cards.cardIsRed(card) ? ' is-red' : ' is-black') : ' is-down');
     d.dataset.card = String(card);
+    // תמונה עם שם: aria-label על div בלי תפקיד אסור, וקוראי מסך מתעלמים ממנו
+    d.setAttribute('role', 'img');
 
     if (faceUp) {
       const corner = document.createElement('span');
@@ -543,8 +512,6 @@
     if (cardEl.dataset.index != null) loc.index = Number(cardEl.dataset.index);
     return loc;
   }
-
-  const locKey = (l) => (l ? `${l.zone}:${l.pile != null ? l.pile : '-'}:${l.index != null ? l.index : '-'}` : '');
 
   /* -------------------------- מטפל ההקשות ---------------------------- */
 
@@ -943,7 +910,6 @@
     clearSelection();
     state.animating = true;
 
-    let collected = 0;
     // מגן מפני סיבוב אינסופי: אם עברנו חפיסה שלמה בלי לאסוף כלום, עוצרים
     let drawsSinceCollect = 0;
     const drawLimit = g.stock.length + g.waste.length + 2;
@@ -955,7 +921,6 @@
       if (!did) return finish();
 
       if (did.type === 'collect') {
-        collected++;
         drawsSinceCollect = 0;
       } else {
         drawsSinceCollect++;
@@ -988,7 +953,6 @@
       state.animating = false;
       return 0;
     }
-    collected++;
     render();
     if (first.type === 'collect') landAnimation({ zone: 'foundation', pile: first.to });
     if (g.checkWin()) {

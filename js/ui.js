@@ -10,6 +10,20 @@
   const Core = window.SudokuCore;
   const Storage = window.SudokuStorage;
   const Game = window.SudokuGame;
+  const Daily = window.SudokuDaily;
+
+  /** אחסון להיסטוריית היומי. כשהדפדפן חוסם אחסון, עצם הגישה ל-localStorage
+      זורקת — ואז ההיסטוריה נשמרת בזיכרון עד סוף הביקור */
+  const dailyStore = (() => {
+    try {
+      const ls = window.localStorage;
+      ls.getItem('__probe');
+      return ls;
+    } catch (e) {
+      const m = new Map();
+      return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    }
+  })();
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -32,8 +46,11 @@
     9: { size: 9, variant: 'classic', label: '9×9' },
     16: { size: 16, variant: 'classic', label: '16×16' },
     x9: { size: 9, variant: 'diagonal', label: 'אלכסון 9×9' },
+    // האתגר היומי: 9×9 קלאסי, לוח אחד לכולם, הרמה נקבעת לפי היום בשבוע
+    daily: { size: 9, variant: 'classic', label: 'אתגר יומי' },
   };
-  const modeOf = (g) => (g.variant === 'diagonal' ? 'x' : '') + g.size;
+  const modeOf = (g) => (g.daily ? 'daily' : (g.variant === 'diagonal' ? 'x' : '') + g.size);
+  const isDaily = () => state.mode === 'daily';
 
   const state = {
     prefs: Storage.loadPrefs(),
@@ -79,6 +96,7 @@
     tools: $('#tools'),
     notesBadge: $('#notesBadge'),
     hintBadge: $('#hintBadge'),
+    hintLeft: $('#hintLeft'),
     numpad: $('#numpad'),
     footerInfo: $('#footerInfo'),
     loading: $('#loading'),
@@ -99,6 +117,15 @@
     confirmText: $('#confirmText'),
     btnConfirmOk: $('#btnConfirmOk'),
     toast: $('#toast'),
+    difficultyRow: $('.difficulty-row'),
+    dailyRow: $('#dailyRow'),
+    dailyTitle: $('#dailyTitle'),
+    dailyMeta: $('#dailyMeta'),
+    dailyStreak: $('#dailyStreak'),
+    dailyTabSub: $('#dailyTabSub'),
+    btnDailyShare: $('#btnDailyShare'),
+    btnWinShare: $('#btnWinShare'),
+    winTitle: $('#winTitle'),
   };
 
   /* --------------------------------------------------------------------- */
@@ -194,47 +221,69 @@
     el.board.setAttribute('aria-rowcount', spec.N);
     el.board.setAttribute('aria-colcount', spec.N);
 
-    const frag = document.createDocumentFragment();
-    // cellEls ממופה לפי אינדקס הלוח, לא לפי סדר ה-DOM —
-    // ב-DOM התאים מקובצים בתוך תיבות, אבל שאר הקוד עובד באינדקסים
-    const cells = new Array(spec.cells);
+    // רשת אחת של תאים, עם מסלול צר בין תיבה לתיבה: הקו הדק הוא ה-gap,
+    // והקו העבה הוא gap + המסלול הצר + gap. כל הקווים נופלים על פיקסל שלם
+    const tracks = (boxes, per) => {
+      const t = [];
+      for (let b = 0; b < boxes; b++) {
+        if (b) t.push('var(--box-spacer)');
+        t.push('repeat(' + per + ', minmax(0, 1fr))');
+      }
+      return t.join(' ');
+    };
+    const boxCols = spec.N / spec.boxW;
+    const boxRows = spec.N / spec.boxH;
+    el.board.style.gridTemplateColumns = tracks(boxCols, spec.boxW);
+    el.board.style.gridTemplateRows = tracks(boxRows, spec.boxH);
+    // מיקום ברשת: עמודה c נמצאת אחרי floor(c / boxW) מסלולים צרים
+    const colLine = (c) => c + 1 + Math.floor(c / spec.boxW);
+    const rowLine = (r) => r + 1 + Math.floor(r / spec.boxH);
 
+    const frag = document.createDocumentFragment();
+
+    // רקעי התיבות — קישוט בלבד: הצבע שלהם הוא מה שנראה בקווים הדקים
     for (let b = 0; b < spec.N; b++) {
       const box = document.createElement('div');
       box.className = 'box';
-
-      // יחידת התיבה כבר בנויה בסדר שורה-אחר-שורה בתוך התיבה,
-      // כלומר בדיוק הסדר שרשת ה-CSS מצפה לו
-      const unit = spec.units[2 * spec.N + b];
-
-      for (let k = 0; k < unit.length; k++) {
-        const i = unit[k];
-
-        const cell = document.createElement('div');
-        // תאי האלכסונים צבועים ברקע משלהם — כך רואים מיד איפה החוק חל
-        cell.className = 'cell' + (spec.onD1[i] || spec.onD2[i] ? ' is-diag' : '');
-        cell.dataset.i = i;
-        cell.setAttribute('role', 'gridcell');
-
-        const value = document.createElement('span');
-        value.className = 'cell-value';
-        cell.appendChild(value);
-
-        const notes = document.createElement('div');
-        notes.className = 'cell-notes';
-        notes.hidden = true;
-        cell.appendChild(notes);
-
-        box.appendChild(cell);
-        cells[i] = cell;
-      }
-
+      box.setAttribute('aria-hidden', 'true');
+      const br = Math.floor(b / boxCols) * spec.boxH;
+      const bc = (b % boxCols) * spec.boxW;
+      box.style.gridArea = rowLine(br) + ' / ' + colLine(bc) + ' / span ' + spec.boxH + ' / span ' + spec.boxW;
       frag.appendChild(box);
+    }
+
+    // cellEls ממופה לפי אינדקס הלוח (שורה אחר שורה) — גם סדר ה-DOM
+    const cells = new Array(spec.cells);
+    for (let i = 0; i < spec.cells; i++) {
+      const cell = document.createElement('div');
+      // תאי האלכסונים צבועים ברקע משלהם — כך רואים מיד איפה החוק חל
+      cell.className = 'cell' + (spec.onD1[i] || spec.onD2[i] ? ' is-diag' : '');
+      cell.dataset.i = i;
+      cell.setAttribute('role', 'gridcell');
+      cell.setAttribute('aria-selected', 'false');
+      cell.tabIndex = -1;
+      cell.style.gridArea = rowLine(spec.rowOf[i]) + ' / ' + colLine(spec.colOf[i]);
+
+      const value = document.createElement('span');
+      value.className = 'cell-value';
+      cell.appendChild(value);
+
+      const notes = document.createElement('div');
+      notes.className = 'cell-notes';
+      notes.hidden = true;
+      cell.appendChild(notes);
+
+      cells[i] = cell;
     }
 
     el.board.textContent = '';
     el.board.appendChild(frag);
     state.cellEls = cells;
+
+    // שורות אמיתיות לקורא המסך, ופוקוס נודד: Tab אחד נכנס ללוח, והחצים
+    // זזים בתוכו. ראו js/a11y-grid.js
+    window.A11yGrid.rows(el.board, cells, spec.N);
+    window.A11yGrid.rove(cells, 0);
   }
 
   /** מעדכן תא בודד: ערך, פתקים ומחלקות מצב. */
@@ -359,10 +408,12 @@
       b.type = 'button';
       b.className = 'num';
       b.dataset.value = v;
-      b.setAttribute('aria-label', 'הזן ' + Core.labelFor(v));
+      // השם בא מהתוכן: המספר הנראה (כך גם שליטה קולית מוצאת אותו: "לחץ 5"),
+      // ואחריו "נותרו 4" בטקסט נסתר. המונה הנראה עצמו מוסתר מקורא המסך
       b.innerHTML =
         `<span class="num-label">${Core.labelFor(v)}</span>` +
-        `<span class="num-count"></span>`;
+        `<span class="num-count" aria-hidden="true"></span>` +
+        `<span class="sr-only"></span>`;
       el.numpad.appendChild(b);
       state.numEls.push(b);
     }
@@ -377,7 +428,8 @@
       const btn = state.numEls[v - 1];
       const used = g.countOfValue(v);
       const left = N - used;
-      btn.lastChild.textContent = left > 0 ? left : '✓';
+      btn.children[1].textContent = left > 0 ? left : '✓';
+      btn.children[2].textContent = left > 0 ? ', נותרו ' + left : ', הושלם';
       btn.style.setProperty('--p', Math.min(1, used / N).toFixed(3));
       btn.classList.toggle('is-done', left <= 0);
       btn.classList.toggle('is-notes', state.notesMode);
@@ -399,6 +451,8 @@
     el.statRemaining.textContent = g.remainingCells();
 
     el.hintBadge.textContent = g.hintsLeft;
+    // התג מוסתר מקורא המסך — המספר נכנס לשם הכפתור, אחרי המילה הנראית
+    el.hintLeft.textContent = ', נותרו ' + g.hintsLeft;
     el.hintBadge.classList.toggle('is-empty', g.hintsLeft === 0);
 
     const undoBtn = el.tools.querySelector('[data-action="undo"]');
@@ -461,8 +515,14 @@
         state.game.stopTimer();
         saveGame();
       }
-    } else if (state.game && !state.paused && !state.game.finished) {
-      state.game.startTimer();
+    } else {
+      // חזרו לדף אחרי חצות: האתגר של אתמול כבר לא האתגר של היום
+      if (isDaily() && state.game && state.game.daily !== Daily.dateKey() && !state.generating) {
+        setActiveMode('daily');
+        return;
+      }
+      renderDaily();
+      if (state.game && !state.paused && !state.game.finished) state.game.startTimer();
     }
   });
 
@@ -487,210 +547,51 @@
   window.addEventListener('beforeunload', saveGame);
 
   /* --------------------------------------------------------------------- */
-  /* זום והזזה בלוח (16x16)                                                 */
+  /* זום והזזה בלוח (16x16) — js/board-zoom.js                              */
   /* --------------------------------------------------------------------- */
 
-  /**
-   * בקר zoom/pan מבוסס Pointer Events.
-   * מיושם ידנית (ולא דרך זום של הדפדפן) כדי שהזום יחול רק על הלוח
-   * ולא ישבור את פריסת שאר הדף.
-   */
-  const zoom = {
-    scale: 1,
-    tx: 0,
-    ty: 0,
-    min: 1,
-    max: 4,
-    enabled: false,
-    pointers: new Map(),
-    startDist: 0,
-    startScale: 1,
-    startMid: { x: 0, y: 0 },
-    startTx: 0,
-    startTy: 0,
-    moved: false,
-    suppressClick: false,
-    lastTap: 0,
-  };
-
-  function zoomApply(animate) {
-    el.boardStage.classList.toggle('is-animating', !!animate);
-    el.boardStage.style.transform = `translate(${zoom.tx}px, ${zoom.ty}px) scale(${zoom.scale})`;
-    if (animate) {
-      setTimeout(() => el.boardStage.classList.remove('is-animating'), 240);
-    }
-  }
-
-  /** מגביל את ההזזה כך שהלוח לעולם לא "יברח" מחוץ לחלון התצוגה. */
-  function zoomClamp() {
-    const rect = el.boardViewport.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
-    const maxX = 0;
-    const minX = w - w * zoom.scale;
-    const maxY = 0;
-    const minY = h - h * zoom.scale;
-    zoom.tx = Math.min(maxX, Math.max(minX, zoom.tx));
-    zoom.ty = Math.min(maxY, Math.max(minY, zoom.ty));
-  }
-
-  function zoomReset(animate) {
-    zoom.scale = 1;
-    zoom.tx = 0;
-    zoom.ty = 0;
-    zoomApply(animate);
-  }
-
-  /** מקרב/מרחיק סביב נקודה מסוימת (ברירת מחדל: מרכז חלון התצוגה). */
-  function zoomTo(newScale, cx, cy, animate) {
-    const rect = el.boardViewport.getBoundingClientRect();
-    const px = cx == null ? rect.width / 2 : cx - rect.left;
-    const py = cy == null ? rect.height / 2 : cy - rect.top;
-    const clamped = Math.min(zoom.max, Math.max(zoom.min, newScale));
-    const ratio = clamped / zoom.scale;
-    // שומרים על הנקודה (px,py) במקומה על המסך
-    zoom.tx = px - (px - zoom.tx) * ratio;
-    zoom.ty = py - (py - zoom.ty) * ratio;
-    zoom.scale = clamped;
-    zoomClamp();
-    zoomApply(animate);
-  }
-
-  function setZoomEnabled(enabled) {
-    zoom.enabled = enabled;
-    // מנקים מצב מגע שנותר ממשחק קודם, אחרת דגל suppressClick עלול
-    // "להיתקע" ולחסום בחירת תאים אחרי מעבר בין גדלי לוח
-    zoom.pointers.clear();
-    zoom.suppressClick = false;
-    zoom.moved = false;
-    zoom.startDist = 0;
-    el.boardViewport.classList.toggle('is-zoomable', enabled);
-    el.zoomControls.hidden = !enabled;
-    zoomReset(false);
-  }
-
-  function midpoint(points) {
-    let x = 0;
-    let y = 0;
-    points.forEach((p) => {
-      x += p.x;
-      y += p.y;
-    });
-    return { x: x / points.size, y: y / points.size };
-  }
-
-  function distance(points) {
-    const arr = Array.from(points.values());
-    const dx = arr[0].x - arr[1].x;
-    const dy = arr[0].y - arr[1].y;
-    return Math.hypot(dx, dy);
-  }
-
-  el.boardViewport.addEventListener('pointerdown', (e) => {
-    if (!zoom.enabled) return;
-    zoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    zoom.moved = false;
-
-    if (zoom.pointers.size === 2) {
-      zoom.startDist = distance(zoom.pointers);
-      zoom.startScale = zoom.scale;
-      zoom.startMid = midpoint(zoom.pointers);
-      zoom.startTx = zoom.tx;
-      zoom.startTy = zoom.ty;
-      zoom.suppressClick = true; // pinch לעולם אינו לחיצה על תא
-    } else if (zoom.pointers.size === 1) {
-      zoom.startTx = zoom.tx;
-      zoom.startTy = zoom.ty;
-      zoom.startMid = { x: e.clientX, y: e.clientY };
-    }
-  });
-
-  el.boardViewport.addEventListener('pointermove', (e) => {
-    if (!zoom.enabled || !zoom.pointers.has(e.pointerId)) return;
-    zoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (zoom.pointers.size === 2) {
-      // --- Pinch ---
-      const dist = distance(zoom.pointers);
-      if (zoom.startDist > 0) {
-        const rect = el.boardViewport.getBoundingClientRect();
-        const target = Math.min(
-          zoom.max,
-          Math.max(zoom.min, (zoom.startScale * dist) / zoom.startDist)
-        );
-        const mid = midpoint(zoom.pointers);
-        const px = zoom.startMid.x - rect.left;
-        const py = zoom.startMid.y - rect.top;
-        const ratio = target / zoom.startScale;
-        // זום סביב נקודת האמצע ההתחלתית + הזזה לפי תזוזת האמצע (pan תוך כדי pinch)
-        zoom.tx = px - (px - zoom.startTx) * ratio + (mid.x - zoom.startMid.x);
-        zoom.ty = py - (py - zoom.startTy) * ratio + (mid.y - zoom.startMid.y);
-        zoom.scale = target;
-        zoomClamp();
-        zoomApply(false);
-      }
-      zoom.moved = true;
-      e.preventDefault();
-    } else if (zoom.pointers.size === 1 && zoom.scale > 1.01) {
-      // --- Pan (רק כשמקורבים; אחרת מפריע ללחיצה על תא) ---
-      const dx = e.clientX - zoom.startMid.x;
-      const dy = e.clientY - zoom.startMid.y;
-      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
-        zoom.moved = true;
-        zoom.suppressClick = true;
-      }
-      zoom.tx = zoom.startTx + dx;
-      zoom.ty = zoom.startTy + dy;
-      zoomClamp();
-      zoomApply(false);
-      e.preventDefault();
-    }
-  });
-
-  function endPointer(e) {
-    if (!zoom.enabled) return;
-    zoom.pointers.delete(e.pointerId);
-    if (zoom.pointers.size < 2) zoom.startDist = 0;
-    if (zoom.pointers.size === 0) {
-      // מאפשרים ל-click לרוץ לפני איפוס הדגל
-      setTimeout(() => {
-        zoom.suppressClick = false;
-      }, 0);
-    }
-  }
-  el.boardViewport.addEventListener('pointerup', endPointer);
-  el.boardViewport.addEventListener('pointercancel', endPointer);
-
-  // גלגלת + Ctrl לזום בדסקטופ
-  el.boardViewport.addEventListener(
-    'wheel',
-    (e) => {
-      if (!zoom.enabled || !e.ctrlKey) return;
-      e.preventDefault();
-      zoomTo(zoom.scale * (e.deltaY < 0 ? 1.12 : 0.89), e.clientX, e.clientY, false);
-    },
-    { passive: false }
-  );
-
-  el.zoomControls.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-zoom]');
-    if (!btn) return;
-    // איפוס נעשה בלחיצה כפולה על הלוח, או פשוט בהתרחקות עד 100%
-    // (הזום חסום ממילא ב-min=1)
-    const mode = btn.dataset.zoom;
-    if (mode === 'in') zoomTo(zoom.scale * 1.5, null, null, true);
-    else if (mode === 'out') zoomTo(zoom.scale / 1.5, null, null, true);
-  });
+  const zoom = window.BoardZoom.attach(el.boardViewport, el.boardStage, el.zoomControls);
 
   /* --------------------------------------------------------------------- */
   /* בחירת תא והזנת ערכים                                                   */
   /* --------------------------------------------------------------------- */
 
-  function selectCell(i) {
-    if (state.selected === i) return;
-    state.selected = i;
-    updateHighlights();
+  /**
+   * בוחר תא. הבחירה היא גם הפוקוס: התא הנבחר הוא היחיד ברצף ה-Tab ומסומן
+   * aria-selected — כך קורא מסך מקריא "שורה 3, עמודה 4, ריק" בכל תזוזה.
+   * הפוקוס עצמו עובר רק אם הוא כבר בלוח, כדי שבחירה מלחיצה על כפתור
+   * (רמז, למשל) לא תקפיץ אותו מהכפתור.
+   */
+  function selectCell(i, opts) {
+    const prev = state.selected;
+    if (prev !== i) {
+      state.selected = i;
+      if (state.cellEls[prev]) state.cellEls[prev].setAttribute('aria-selected', 'false');
+      if (state.cellEls[i]) state.cellEls[i].setAttribute('aria-selected', 'true');
+      window.A11yGrid.rove(state.cellEls, i);
+      updateHighlights();
+    }
+    const focusIn = el.board.contains(document.activeElement);
+    if ((focusIn || (opts && opts.focus)) && document.activeElement !== state.cellEls[i]) {
+      window.A11yGrid.focus(state.cellEls[i]);
+    }
   }
+
+  /*
+   * Tab שנכנס ללוח מגיע לתא שבפוקוס הנודד — והוא נבחר. פוקוס מעכבר לא
+   * בוחר: הבחירה בעכבר היא ה-click, שנחסם בסוף גרירה בלוח המוגדל. בלי
+   * ההבחנה הזו, גרירה הייתה בוחרת את התא שהתחילה עליו (נתפס ב-e2e).
+   */
+  let pointerFocus = false;
+  el.board.addEventListener('pointerdown', () => { pointerFocus = true; });
+  const pointerDone = () => { pointerFocus = false; };
+  el.board.addEventListener('pointerup', pointerDone);
+  el.board.addEventListener('pointercancel', pointerDone);
+  el.board.addEventListener('focusin', (e) => {
+    if (pointerFocus) return;
+    const cell = e.target.closest && e.target.closest('.cell');
+    if (cell && Number(cell.dataset.i) !== state.selected) selectCell(Number(cell.dataset.i));
+  });
 
   el.board.addEventListener('click', (e) => {
     // לחיצה שנוצרה בסוף גרירה/pinch — לא נחשבת בחירה
@@ -699,12 +600,7 @@
     const cell = e.target.closest('.cell');
     if (!cell) return;
 
-    // לחיצה כפולה מהירה על הלוח המורחב => איפוס זום
-    const now = Date.now();
-    if (zoom.enabled && now - zoom.lastTap < 300) {
-      zoomReset(true);
-    }
-    zoom.lastTap = now;
+    zoom.tap(); // לחיצה כפולה מהירה על הלוח המורחב => איפוס זום
 
     selectCell(Number(cell.dataset.i));
   });
@@ -1010,9 +906,15 @@
     saveGame();
 
     const seconds = g.currentSeconds();
-    const rec = Storage.recordWin(modeOf(g), g.difficulty, seconds);
-
     playWinAnimation();
+
+    if (g.daily) {
+      showDailyWin(g, seconds);
+      return;
+    }
+    setWinModalDaily(false);
+
+    const rec = Storage.recordWin(modeOf(g), g.difficulty, seconds);
 
     el.winSub.textContent = `${MODES[modeOf(g)].label} · ${DIFF_LABELS[g.difficulty]}`;
     el.winStats.innerHTML = [
@@ -1070,7 +972,7 @@
     const { size, variant, label } = MODES[mode];
     state.generating = true;
     showLoading(true);
-    el.loadingTitle.textContent = 'יוצר פאזל…';
+    el.loadingTitle.textContent = mode === 'daily' ? 'מכין את האתגר של היום…' : 'יוצר פאזל…';
     el.loadingSub.textContent =
       size === 16 ? 'לוח 16×16 — זה לוקח רגע' : 'מוודא שיש פתרון יחיד';
 
@@ -1080,13 +982,20 @@
     await new Promise((r) => setTimeout(r, 30));
 
     try {
-      const data = await Core.generatePuzzle(size, difficulty, {
-        variant,
-        onProgress: (p, text) => {
-          el.loadingBar.style.width = Math.round(p * 100) + '%';
-          if (text) el.loadingSub.textContent = text;
-        },
-      });
+      const onProgress = (p, text) => {
+        el.loadingBar.style.width = Math.round(p * 100) + '%';
+        if (text) el.loadingSub.textContent = text;
+      };
+
+      if (mode === 'daily') {
+        const today = Daily.dateKey();
+        const data = await Daily.generate(today, { onProgress });
+        loadGameObject(new Game(data));
+        toast(`אתגר #${Daily.number(today)} · ${DIFF_LABELS[data.difficulty]}`);
+        return;
+      }
+
+      const data = await Core.generatePuzzle(size, difficulty, { variant, onProgress });
 
       Storage.recordStart(mode, difficulty);
       loadGameObject(new Game(data));
@@ -1118,10 +1027,11 @@
     updateNotesButton();
     updateStatus();
 
-    setZoomEnabled(game.size === 16);
+    zoom.setEnabled(game.size === 16);
     el.pauseOverlay.hidden = true;
     el.statusbar.classList.remove('is-paused');
     closeModal(el.winModal);
+    renderDaily();
 
     if (!game.finished) {
       game.startTimer();
@@ -1133,15 +1043,116 @@
   }
 
   /* --------------------------------------------------------------------- */
+  /* האתגר היומי                                                            */
+  /* --------------------------------------------------------------------- */
+
+  /** שורת האתגר, תווית הטאב והנקודה "עוד לא נפתר היום". */
+  function renderDaily() {
+    const today = Daily.dateKey();
+    const h = Daily.load(dailyStore);
+    const entry = h.days[today];
+    const streak = Daily.streak(h, today);
+
+    el.tabs.classList.toggle('has-daily-pending', !entry);
+    el.dailyTabSub.textContent = entry ? '✓ נפתר' : streak ? `🔥 ${streak}` : 'אתגר היום';
+
+    el.dailyTitle.textContent = `אתגר #${Daily.number(today)} · ${Daily.dayName(today)}`;
+    const diff = DIFF_LABELS[Daily.difficultyFor(today)];
+    el.dailyMeta.innerHTML = '';
+    if (entry) {
+      const done = document.createElement('span');
+      done.className = 'is-done';
+      done.textContent = `✓ נפתר ב-${formatTime(entry.t)}`;
+      el.dailyMeta.append(done, ` · ${diff} · מחר לוח חדש`);
+    } else {
+      el.dailyMeta.textContent = `${diff} · אותו לוח לכל השחקנים`;
+    }
+    el.dailyStreak.hidden = !streak;
+    el.dailyStreak.innerHTML = `<span aria-hidden="true">🔥 ${streak}</span><span class="sr-only">רצף של ${streak} ימים</span>`;
+    el.btnDailyShare.hidden = !entry;
+  }
+
+  function setWinModalDaily(on) {
+    el.winTitle.textContent = on ? 'האתגר היומי נפתר!' : 'כל הכבוד!';
+    el.btnWinNew.hidden = on;
+    el.btnWinShare.hidden = !on;
+  }
+
+  function showDailyWin(g, seconds) {
+    // נפתר קודם ע"י "פתרון הלוח" ואז הותחל מחדש — הפתרון כבר נחשף
+    if (g.solvedByComputer) {
+      toast('הלוח הושלם — אבל אחרי שהמחשב פתר אותו, ולכן לא נספר ברצף');
+      return;
+    }
+    const h = Daily.load(dailyStore);
+    const res = Daily.record(h, g.daily, {
+      seconds,
+      mistakes: g.mistakes,
+      hints: g.hintsUsed,
+      grid: Daily.boxGrid(g.marks),
+    });
+    Daily.save(dailyStore, h);
+    renderDaily();
+
+    setWinModalDaily(true);
+    el.winSub.textContent = `סודוקו יומי #${Daily.number(g.daily)} · ${DIFF_LABELS[g.difficulty]}`;
+    el.winStats.innerHTML = [
+      statCard('זמן', formatTime(res.entry.t), false),
+      statCard('רצף', `🔥 ${res.streak}`, res.first && res.streak > 1 && res.streak === res.best),
+      statCard('שגיאות', String(res.entry.m), false),
+      statCard('רמזים', `${res.entry.h}/${Game.MAX_HINTS}`, false),
+    ].join('');
+    setTimeout(() => openModal(el.winModal), 700);
+  }
+
+  /** הכתובת שהולכת בהודעה: אותו דף, ישר לאתגר. */
+  function dailyUrl() {
+    if (!/^https?:$/.test(location.protocol)) return 'https://sudoku-9x9-16x16.vercel.app/sudoku?daily';
+    return location.origin + location.pathname + '?daily';
+  }
+
+  async function shareDaily() {
+    const today = Daily.dateKey();
+    const h = Daily.load(dailyStore);
+    const entry = h.days[today];
+    if (!entry) return;
+    const text = Daily.shareText(today, entry, { streak: Daily.streak(h, today), url: dailyUrl() });
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // סגרו את דף השיתוף
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('התוצאה הועתקה — אפשר להדביק בוואטסאפ');
+    } catch (e) {
+      toast('לא ניתן לשתף מהדפדפן הזה');
+    }
+  }
+
+  el.btnDailyShare.addEventListener('click', shareDaily);
+  el.btnWinShare.addEventListener('click', shareDaily);
+
+  /* --------------------------------------------------------------------- */
   /* מעבר בין גדלים ורמות                                                   */
   /* --------------------------------------------------------------------- */
 
   function setActiveMode(mode, { load = true } = {}) {
     state.mode = mode;
     state.size = MODES[mode].size;
-    state.prefs.mode = mode;
-    state.prefs.size = state.size; // לתאימות לאחור
-    Storage.savePrefs(state.prefs);
+    // היומי לא נזכר כטאב האחרון: אחרי שפתרו אותו, הכניסה הבאה הייתה נפתחת
+    // על לוח גמור. נכנסים אליו מהטאב, מהמרכז או מקישור ששותף (?daily)
+    if (mode !== 'daily') {
+      state.prefs.mode = mode;
+      state.prefs.size = state.size; // לתאימות לאחור
+      Storage.savePrefs(state.prefs);
+    }
+    el.difficultyRow.hidden = mode === 'daily';
+    el.dailyRow.hidden = mode !== 'daily';
 
     el.tabs.dataset.active = mode;
     el.tabs.querySelectorAll('.tab').forEach((t) => {
@@ -1154,9 +1165,11 @@
 
     if (!load) return;
 
-    // כל סוג לוח שומר משחק משלו — אז מעבר בין טאבים לא מאבד התקדמות
+    // כל סוג לוח שומר משחק משלו — אז מעבר בין טאבים לא מאבד התקדמות.
+    // ביומי — רק אם הוא של היום; לוח של אתמול מוחלף באתגר החדש
     const saved = Storage.loadGame(mode);
-    const g = saved ? Game.deserialize(saved) : null;
+    const fresh = saved && (mode !== 'daily' || saved.daily === Daily.dateKey());
+    const g = fresh ? Game.deserialize(saved) : null;
     if (g) {
       loadGameObject(g);
     } else {
@@ -1209,8 +1222,11 @@
   el.btnRestart.addEventListener('click', () => {
     const g = state.game;
     if (!g) return;
-    confirmAction('לנקות את כל מה שמילאת ולהתחיל את אותו לוח מחדש?', () => {
-      g.restart();
+    const text = g.daily
+      ? 'לנקות את הלוח ולהתחיל מחדש? באתגר היומי השעון, הטעויות והרמזים נשארים.'
+      : 'לנקות את כל מה שמילאת ולהתחיל את אותו לוח מחדש?';
+    confirmAction(text, () => {
+      g.restart({ keepScore: !!g.daily });
       state.selected = -1;
       renderAllCells();
       updateHighlights();
@@ -1293,13 +1309,29 @@
   el.btnClearStats.addEventListener('click', () => {
     confirmAction('לאפס את כל הסטטיסטיקות והשיאים?', () => {
       Storage.clearStats();
+      try { dailyStore.removeItem(Daily.STORE_KEY); } catch (e) { /* אין אחסון */ }
       renderStats();
+      renderDaily();
       toast('הנתונים אופסו');
     });
   });
 
   function renderStats() {
     let html = '';
+    {
+      const h = Daily.load(dailyStore);
+      const today = Daily.dateKey();
+      const row = (name, meta, best) => `<div class="stats-row">
+          <span class="name">${name}</span>
+          <span class="meta">${meta}</span>
+          <span class="best">${best}</span>
+        </div>`;
+      const todayEntry = h.days[today];
+      html += '<div class="stats-group-title">אתגר יומי</div>';
+      html += row('רצף נוכחי', `שיא: ${h.best || 0} ימים`, `🔥 ${Daily.streak(h, today)}`);
+      html += row('נפתרו', 'אתגרים יומיים', String(Daily.solvedCount(h)));
+      html += row('היום', todayEntry ? 'נפתר' : 'עוד לא נפתר', todayEntry ? formatTime(todayEntry.t) : '—');
+    }
     ['9', '16', 'x9'].forEach((mode) => {
       html += `<div class="stats-group-title">לוח ${MODES[mode].label}</div>`;
       Core.DIFFICULTY_ORDER.forEach((d) => {
@@ -1329,23 +1361,14 @@
     const N = g.spec.N;
     const spec = g.spec;
 
-    // ניווט בחצים
-    const moves = {
-      ArrowUp: -N,
-      ArrowDown: N,
-      ArrowLeft: -1,
-      ArrowRight: 1,
-    };
-    if (moves[e.key] !== undefined) {
+    // ניווט בחצים (ו-Home/End כשהפוקוס בלוח — שם הם לא גוללים את הדף)
+    const inBoard = el.board.contains(document.activeElement);
+    if (e.key.startsWith('Arrow') || (inBoard && (e.key === 'Home' || e.key === 'End'))) {
+      const from = state.selected < 0 ? 0 : state.selected;
+      const to = state.selected < 0 ? 0 : window.A11yGrid.target(e.key, from, N, spec.cells, e.ctrlKey || e.metaKey);
+      if (to < 0) return;
       e.preventDefault();
-      let i = state.selected < 0 ? 0 : state.selected;
-      const r = spec.rowOf[i];
-      const c = spec.colOf[i];
-      if (e.key === 'ArrowLeft' && c === 0) return;
-      if (e.key === 'ArrowRight' && c === N - 1) return;
-      if (e.key === 'ArrowUp' && r === 0) return;
-      if (e.key === 'ArrowDown' && r === N - 1) return;
-      selectCell(state.selected < 0 ? 0 : i + moves[e.key]);
+      selectCell(to);
       return;
     }
 
@@ -1399,8 +1422,14 @@
     // העדפה ישנה שמרה רק size — ממנה גוזרים את הטאב
     const mode = MODES[state.prefs.mode] ? String(state.prefs.mode)
       : state.prefs.size === 16 ? '16' : '9';
+    // קישור לאתגר (מהמרכז או מהודעה ששותפה): sudoku.html?daily
+    const params = new URLSearchParams(location.search);
+    const wantDaily = params.has('daily') || location.hash === '#daily';
+    if (wantDaily && history.replaceState) {
+      history.replaceState(null, '', location.pathname);
+    }
     // setActiveMode יטען משחק שמור אם קיים, אחרת ייצור חדש
-    setActiveMode(mode);
+    setActiveMode(wantDaily ? 'daily' : mode);
 
     if (!Storage.isAvailable()) {
       setTimeout(() => toast('אחסון מקומי חסום — ההתקדמות לא תישמר'), 900);

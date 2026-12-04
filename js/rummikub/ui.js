@@ -22,6 +22,9 @@
   const PREFS_KEY = 'rummikub.v1.prefs';
   const SAVE_KEY = 'rummikub.v1.save';
   const STATS_KEY = 'rummikub.v1.stats';
+  const MATCH_KEY = 'rummikub.v1.match';
+  const Match = window.RummikubMatch;
+  const RL = window.RummikubRackLayout;
 
   // מספיק זמן כדי לראות שהיריב "חושב" ואז לקרוא מה הוא עשה. קצר מדי
   // והמהלך פשוט קורה בלי שמבחינים בו — זו בדיוק הייתה התחושה שאין יריב
@@ -60,28 +63,18 @@
   /* אחסון                                                                  */
   /* --------------------------------------------------------------------- */
 
-  const store = {
-    ok: (() => {
-      try { localStorage.setItem('__p', '1'); localStorage.removeItem('__p'); return true; }
-      catch (e) { return false; }
-    })(),
-    read(k, d) {
-      if (!this.ok) return d;
-      try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : d; }
-      catch (e) { return d; }
-    },
-    write(k, v) {
-      if (!this.ok) return;
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
-    },
-    remove(k) { if (this.ok) { try { localStorage.removeItem(k); } catch (e) {} } },
-  };
+  const store = window.LocalStore;
 
   const DEFAULT_PREFS = {
     theme: 'auto',
     players: 2,
     markInvalid: true,
-    autoSort: true,
+    /*
+     * כבוי כברירת מחדל מאז שהמגש חופשי: מיון אחרי כל משיכה מוחק את
+     * הסידור שבנית — רווחים בין צירופים, אבנים ששמרת בצד. מי שרוצה
+     * מדליק. מי שכבר שמר העדפה — נשאר עם מה שבחר
+     */
+    autoSort: false,
     aiLevel: 'normal',
     tidySets: true,
     jokerHints: true,
@@ -93,6 +86,11 @@
      */
     jokerLock: false,
     turnTimer: 0, // שניות; 0 = ללא
+    /*
+     * כמה סבבים בטורניר. 1 = משחק בודד, כמו קודם. בטורניר הניקוד מצטבר
+     * והפתיחה עוברת בסבב — כך משחקים ליד שולחן אמיתי
+     */
+    matchRounds: 1,
   };
 
   /* --------------------------------------------------------------------- */
@@ -102,10 +100,14 @@
   const state = {
     prefs: Object.assign({}, DEFAULT_PREFS, store.read(PREFS_KEY, {})),
     game: null,
+    /** הטורניר הנוכחי (match.js) — סבבים עם ניקוד מצטבר */
+    match: null,
     /** עותק עבודה של השולחן במהלך התור */
     workTable: [],
-    /** עותק עבודה של המגש */
+    /** עותק עבודה של המגש — הרשימה הצפופה, בסדר המשבצות */
     workRack: [],
+    /** המגש כמו שהוא נראה: משבצות, אבן או null (rack-layout.js) */
+    rackSlots: [],
     /** אבנים שהועברו מהמגש לשולחן בתור הנוכחי */
     freshTiles: [],
     /** { from:'rack'|'table', setIndex, tileIndex, tile } */
@@ -125,6 +127,10 @@
     statRack: $('#statRack'),
     statPlaced: $('#statPlaced'),
     statMeld: $('#statMeld'),
+    statMatchBox: $('#statMatchBox'),
+    statMatchLabel: $('#statMatchLabel'),
+    statMatch: $('#statMatch'),
+    optRounds: $('#optRounds'),
     footerInfo: $('#footerInfo'),
     toast: $('#toast'),
     overModal: $('#overModal'),
@@ -455,6 +461,28 @@
 
   const savePrefs = () => store.write(PREFS_KEY, state.prefs);
   const saveGame = () => { if (state.game) store.write(SAVE_KEY, state.game.serialize()); };
+  const saveMatch = () => { if (state.match) store.write(MATCH_KEY, state.match); };
+
+  /*
+   * המגש משתנה תמיד דרך המשבצות. workRack — הרשימה הצפופה שכל השאר
+   * (ההזזות, המנוע, הרמז) עובד מולה — נגזרת מהן, ולכן אין שני מקורות אמת
+   */
+  function setSlots(slots) {
+    state.rackSlots = RL.trim(slots);
+    state.workRack = RL.compact(state.rackSlots);
+  }
+  /** מתאים את המגש לרשימת אבנים: מי שנשאר — במקומו, חדש — בסוף */
+  const syncRack = (tiles) => setSlots(RL.sync(state.rackSlots, tiles));
+
+  /* הסידור נשמר גם בין תורות ובין רענונים, לפי ה-seed של הסבב */
+  const SLOTS_KEY = SAVE_KEY + '.slots';
+  const saveSlots = () => {
+    if (state.game) store.write(SLOTS_KEY, { seed: state.game.seed, slots: state.rackSlots });
+  };
+  /** טורניר של יותר מסבב אחד — רק אז יש מה להציג */
+  const inMatch = () => !!state.match && state.match.rounds > 1;
+  /** ניקוד עם סימן, כמו בטבלה: +45, −12, 0 */
+  const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
 
   /** האם השחקן האנושי (0) הוא בתור. */
   const myTurn = () => state.game && state.game.turn === 0 && !state.game.finished;
@@ -539,12 +567,43 @@
    * אבן שעברה בין אזורים היא המקרה ההפוך: שם דווקא ההפרש על המסך הוא
    * הנכון, כי שני האזורים שונים.
    */
+  /*
+   * אבנים שיריב הניח עפות מהצ'יפ שלו אל המקום שלהן על השולחן, אחת אחרי
+   * השנייה. בלי זה הן פשוט "הופיעו" — וקשה לראות מה בדיוק הוא עשה ומאיפה.
+   * flyFrom נקבע רגע לפני הציור, ונצרך בציור אחד בלבד
+   */
+  let flyFrom = null;
+  const FLY_MS = 520;
+  const FLY_STAGGER = 70;
+
   function glideTiles(before) {
-    if (!before) return;
+    if (!before) { flyFrom = null; return; }
     const fresh = before.size > 0;
+    const fly = flyFrom;
+    flyFrom = null;
+    const pending = fly ? fly.tiles.slice() : [];
+    let flown = 0;
 
     for (const item of tileKeys()) {
       const prev = before.get(item.key);
+
+      const k = !prev && item.zone === 'table' ? pending.indexOf(Number(item.node.dataset.tile)) : -1;
+      if (k >= 0) {
+        pending.splice(k, 1);
+        const r = item.node.getBoundingClientRect();
+        const dx = fly.x - (r.left + r.width / 2);
+        const dy = fly.y - (r.top + r.height / 2);
+        item.node.animate(
+          [
+            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5) rotate(-8deg)', opacity: 0.3 },
+            { opacity: 1, offset: 0.35 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: FLY_MS, delay: flown * FLY_STAGGER, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }
+        );
+        flown++;
+        continue;
+      }
 
       if (!prev) {
         // אבן חדשה על המסך — נכנסת בהתרחבות קצרה במקום להופיע פתאום
@@ -565,6 +624,41 @@
         { duration: MOVE_MS, easing: 'cubic-bezier(.2,.8,.25,1)' }
       );
     }
+  }
+
+  /** מרכז הצ'יפ של יריב, במסך */
+  function chipCenter(p) {
+    const chip = el.opponents.children[p - 1];
+    if (!chip) return null;
+    const r = chip.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  /**
+   * יריב משך: גב של אבן עף מהבריכה אל הצ'יפ שלו. אבן *גב* — את מה שהוא
+   * משך אסור לראות
+   */
+  function flyBack(p) {
+    if (reducedMotion) return;
+    const to = chipCenter(p);
+    const r = el.statPool.getBoundingClientRect();
+    if (!to || !r.width) return;
+    const back = document.createElement('div');
+    back.className = 'fly-back';
+    back.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(back);
+    const fx = r.left + r.width / 2;
+    const fy = r.top + r.height / 2;
+    const a = back.animate(
+      [
+        { transform: 'translate(' + fx + 'px,' + fy + 'px) translate(-50%,-50%) scale(.7)', opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: 'translate(' + to.x + 'px,' + to.y + 'px) translate(-50%,-50%) scale(.45)', opacity: 0.2 },
+      ],
+      { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' }
+    );
+    a.onfinish = () => back.remove();
+    a.oncancel = () => back.remove();
   }
 
   function render() {
@@ -613,6 +707,14 @@
         badge.className = 'opp-melded';
         badge.textContent = 'פתח';
         name.appendChild(badge);
+      }
+      if (inMatch()) {
+        const total = document.createElement('span');
+        total.className = 'opp-total';
+        total.dir = 'ltr'; // "−63" ולא "63−" — מספר עם סימן בתוך שורה בעברית
+        total.textContent = signed(state.match.totals[p]);
+        total.setAttribute('aria-label', 'ניקוד בטורניר ' + state.match.totals[p]);
+        name.appendChild(total);
       }
       main.appendChild(name);
 
@@ -676,19 +778,66 @@
     }
   }
 
+  /*
+   * כמה משבצות בשורה — לפי הרוחב האמיתי של המגש. המשבצות עצמן נשמרות
+   * כמספר רץ, ולכן בסיבוב המסך הסידור זורם מחדש בלי לאבד את הרווחים
+   */
+  let rackCols = 0;
+  function measureCols() {
+    const cs = getComputedStyle(el.rack);
+    const tw = parseFloat(cs.getPropertyValue('--tile-w')) || 42;
+    const gap = parseFloat(cs.columnGap) || 3;
+    const inner = el.rack.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return Math.max(4, Math.floor((inner + gap) / (tw + gap)));
+  }
+
+  /** האבן שנמשכה זה עתה — מודגשת לרגע כדי שיראו איפה היא נחתה */
+  let drawnTile = null;
+
   function renderRack() {
     el.rack.textContent = '';
+    rackCols = measureCols();
+    el.rack.style.setProperty('--cols', String(rackCols));
     const swap = new Set(chances.map((c) => c.rackIndex));
-    state.workRack.forEach((tile, i) => {
+    const cells = RL.cellCount(state.rackSlots, rackCols);
+    let i = 0;
+    for (let s = 0; s < cells; s++) {
+      const tile = state.rackSlots[s];
+      if (tile == null) {
+        // משבצת ריקה: יעד להנחה, בגרירה או בהקשה
+        const hole = document.createElement('div');
+        hole.className = 'rack-slot';
+        hole.dataset.slot = String(s);
+        el.rack.appendChild(hole);
+        continue;
+      }
       const t = makeTileEl(tile, swap.has(i) ? 'can-swap' : '');
       t.dataset.rack = String(i);
+      t.dataset.slot = String(s);
       if (isSelected('rack', -1, i)) t.classList.add('is-selected');
+      if (drawnTile != null && tile === drawnTile) { t.classList.add('is-drawn'); drawnTile = null; }
       el.rack.appendChild(t);
-    });
+      i++;
+    }
+  }
+
+  /* סיבוב מסך או שינוי רוחב: אם מספר המשבצות בשורה השתנה — מציירים מחדש */
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (state.game && measureCols() !== rackCols) renderRack();
+    }).observe(el.rack);
   }
 
   function updateStatus() {
     const g = state.game;
+    el.statMatchBox.hidden = !inMatch();
+    if (inMatch()) {
+      const m = state.match;
+      el.statMatchLabel.textContent = 'סבב ' + Match.roundNo(m) + '/' + m.rounds;
+      el.statMatch.textContent = signed(m.totals[0]);
+    }
+    el.btnNew.textContent = g.finished && inMatch() && !Match.over(state.match)
+      ? 'לסבב הבא' : inMatch() ? 'טורניר חדש' : 'משחק חדש';
     el.statPool.textContent = String(g.poolCount());
     el.statRack.textContent = String(state.workRack.length);
     el.statPlaced.textContent = String(state.freshTiles.length);
@@ -746,6 +895,7 @@
     undoStack.push({
       table: state.workTable.map((x) => x.slice()),
       rack: state.workRack.slice(),
+      slots: state.rackSlots.slice(),
       fresh: state.freshTiles.slice(),
     });
     if (undoStack.length > 120) undoStack.shift();
@@ -755,18 +905,43 @@
     const snap = undoStack.pop();
     if (!snap) return false;
     state.workTable = snap.table;
-    state.workRack = snap.rack;
+    setSlots(snap.slots || snap.rack);
     state.freshTiles = snap.fresh;
     clearSelection();
     return true;
   }
 
+  /*
+   * הבחירה היא *רשימה* של אבנים. הקשה רגילה בוחרת אבן אחת, כמו תמיד;
+   * Ctrl/Shift+קליק, לחיצה ארוכה במגע או Shift+Enter מוסיפים אבן לבחירה
+   * (או מורידים אותה). את כל הנבחרות מזיזים יחד — בגרירה של אחת מהן או
+   * בהקשה על יעד
+   */
+  const sameSrc = (a, b) => a.from === b.from && a.setIndex === b.setIndex && a.tileIndex === b.tileIndex;
+
   function isSelected(from, setIndex, tileIndex) {
     const sel = state.selection;
-    return !!sel && sel.from === from && sel.setIndex === setIndex && sel.tileIndex === tileIndex;
+    return !!sel && sel.some((s) => sameSrc(s, { from, setIndex, tileIndex }));
   }
 
   const clearSelection = () => { state.selection = null; };
+
+  /** מוסיף אבן לבחירה, או מוריד אותה אם כבר נבחרה */
+  function toggleSelected(src) {
+    const sel = state.selection || [];
+    const rest = sel.filter((s) => !sameSrc(s, src));
+    state.selection = rest.length === sel.length ? sel.concat([src]) : rest;
+    if (!state.selection.length) state.selection = null;
+    const n = state.selection ? state.selection.length : 0;
+    say(n ? (n === 1 ? 'אבן אחת נבחרה' : n + ' אבנים נבחרו') : 'הבחירה בוטלה');
+  }
+
+  /** אלמנט ה-DOM של אבן לפי מיקומה */
+  function nodeOf(src) {
+    return src.from === 'rack'
+      ? el.rack.querySelector('.tile[data-rack="' + src.tileIndex + '"]')
+      : el.table.querySelector('.tile[data-set="' + src.setIndex + '"][data-index="' + src.tileIndex + '"]');
+  }
 
   /** רטט קצר — המשוב שגורם להנחה להרגיש פיזית. */
   /** רעידה קצרה על אלמנט — משוב דחייה שלא תלוי ברטט. */
@@ -797,92 +972,109 @@
    * @param {{kind:string,setIndex:number,insertAt:number}} dst
    * @returns {boolean}
    */
-  function applyMove(src, dst) {
-    if (!src || !dst) return false;
+  function applyMove(srcOrList, dst) {
+    if (!srcOrList || !dst) return false;
+    const srcs = Array.isArray(srcOrList) ? srcOrList : [srcOrList];
+    if (dst.kind === 'rack') return moveToRack(srcs, dst.slot);
 
-    // החזרה למגש מותרת רק לאבנים שהנחנו בתור הזה
-    if (dst.kind === 'rack' && src.from === 'table' && !state.freshTiles.includes(src.tile)) {
-      toast('אפשר להחזיר רק אבנים שהנחת בתור הזה');
+    // החישוב עצמו ב-moves.js, בלי DOM ועם בדיקות יחידה
+    const res = window.RummikubMoves.apply(
+      { table: state.workTable, rack: state.workRack, fresh: state.freshTiles }, srcs, dst);
+    if (!res.ok) {
+      if (res.reason === 'not-fresh') {
+        toast(srcs.length > 1
+          ? 'אפשר להחזיר למגש רק אבנים שהנחת בתור הזה'
+          : 'אפשר להחזיר רק אבנים שהנחת בתור הזה');
+      }
       return false;
-    }
-    // הזזה בדיוק למקום שממנו באנו אינה שינוי
-    if (dst.kind === 'set' && src.from === 'table' && dst.setIndex === src.setIndex) {
-      const at = dst.insertAt;
-      if (at === src.tileIndex || at === src.tileIndex + 1) return false;
     }
 
     pushUndo();
-
-    /* --- הסרה מהמקור --- */
-    let removedSet = -1;
-    if (src.from === 'rack') {
-      state.workRack.splice(src.tileIndex, 1);
-    } else {
-      const set = state.workTable[src.setIndex];
-      set.splice(src.tileIndex, 1);
-      if (!set.length) {
-        state.workTable.splice(src.setIndex, 1);
-        removedSet = src.setIndex;
-      }
-    }
-
-    /* --- הכנסה ליעד --- */
-    if (dst.kind === 'rack') {
-      const at = dst.insertAt == null ? state.workRack.length : dst.insertAt;
-      state.workRack.splice(Math.min(at, state.workRack.length), 0, src.tile);
-      const fi = state.freshTiles.indexOf(src.tile);
-      if (fi >= 0) state.freshTiles.splice(fi, 1);
-    } else if (dst.kind === 'new') {
-      state.workTable.push([src.tile]);
-      if (src.from === 'rack') state.freshTiles.push(src.tile);
-    } else {
-      // מחיקת צירוף המקור מזיזה אחורה כל מה שאחריו
-      let idx = dst.setIndex;
-      if (removedSet >= 0 && removedSet < idx) idx--;
-      const set = state.workTable[idx];
-      if (!set) {
-        state.workTable.push([src.tile]);
-      } else {
-        let at = dst.insertAt == null ? set.length : dst.insertAt;
-        // ההסרה מאותו צירוף מזיזה גם את נקודת ההכנסה
-        if (src.from === 'table' && idx === src.setIndex && at > src.tileIndex) at--;
-        set.splice(Math.min(Math.max(at, 0), set.length), 0, src.tile);
-      }
-      if (src.from === 'rack') state.freshTiles.push(src.tile);
-    }
+    // אבן שיצאה מהמגש משאירה חור — שאר המגש לא זז
+    const pos = RL.positions(state.rackSlots);
+    setSlots(RL.lift(state.rackSlots, srcs.filter((x) => x.from === 'rack').map((x) => pos[x.tileIndex])));
+    state.freshTiles = res.fresh;
 
     /*
      * ברגע שצירוף נהיה חוקי הוא נכנס לסדר מעצמו. זה קורה כאן ולא בזמן
      * הציור, כי הסדר הוא של הנתונים עצמם — אחרת האינדקסים שהגרירה
      * עובדת מולם היו מתייחסים למשהו אחר ממה שרואים
      */
-    state.workTable = tidy(state.workTable);
+    state.workTable = tidy(res.table);
 
     clearSelection();
 
     /*
      * שתי תחושות שונות בכוונה: הנחה רגילה היא נקישה קלה, אבל אבן
      * שסגרה צירוף חוקי מקבלת פעימה כפולה. היד יודעת שהצירוף נסגר עוד
-     * לפני שהעין הספיקה לבדוק
-     */
-    /*
-     * מאתרים את הצירוף שקיבל את האבן לפי האבן עצמה ולא לפי dst.setIndex —
+     * לפני שהעין הספיקה לבדוק.
+     *
+     * מאתרים את הצירוף שקיבל את האבנים לפי האבן עצמה ולא לפי האינדקס —
      * הסידור וההסרה מהמקור עשויים להזיז אינדקסים, אבל האבן היא היא.
-     * אם הצירוף הפך חוקי, מסמנים אותו להבהוב ירוק קצר: משוב חד־משמעי
-     * ש"נסגר", חוץ מהפעימה המישושית
+     * אם הצירוף הפך חוקי, הוא מהבהב בירוק
      */
     let flashIdx = -1;
-    for (let i = 0; i < state.workTable.length; i++) {
-      if (state.workTable[i].includes(src.tile)) {
-        if (T.isValidSet(state.workTable[i])) flashIdx = i;
-        break;
+    if (dst.kind !== 'rack') {
+      for (let i = 0; i < state.workTable.length; i++) {
+        if (state.workTable[i].includes(res.moved[0])) {
+          if (T.isValidSet(state.workTable[i])) flashIdx = i;
+          break;
+        }
       }
     }
     feel(flashIdx >= 0 ? 'lock' : 'move');
+    if (srcs.length > 1) say(srcs.length + ' אבנים הוזזו');
 
     state.flashSet = flashIdx;
     render();
     state.flashSet = -1;
+    saveDraft();
+    return true;
+  }
+
+  /**
+   * הנחה במגש, למשבצת מסוימת (או אחרי האבן האחרונה). המגש חופשי: מה שהיה
+   * במשבצת נדחף קדימה עד החור הקרוב, וכל השאר נשאר במקומו.
+   *
+   * אבנים מהשולחן עוברות קודם את moves.js — שם נאכף שרק אבן שהונחה בתור
+   * הזה חוזרת למגש
+   */
+  function moveToRack(srcs, slot) {
+    const fromRack = srcs.filter((x) => x.from === 'rack')
+      .sort((a, b) => a.tileIndex - b.tileIndex);
+    const fromTable = srcs.filter((x) => x.from === 'table')
+      .sort((a, b) => a.setIndex - b.setIndex || a.tileIndex - b.tileIndex);
+
+    let res = null;
+    if (fromTable.length) {
+      res = window.RummikubMoves.apply(
+        { table: state.workTable, rack: state.workRack, fresh: state.freshTiles }, srcs, { kind: 'rack' });
+      if (!res.ok) {
+        if (res.reason === 'not-fresh') {
+          toast(srcs.length > 1
+            ? 'אפשר להחזיר למגש רק אבנים שהנחת בתור הזה'
+            : 'אפשר להחזיר רק אבנים שהנחת בתור הזה');
+        }
+        return false;
+      }
+    }
+
+    const pos = RL.positions(state.rackSlots);
+    let slots = RL.lift(state.rackSlots, fromRack.map((x) => pos[x.tileIndex]));
+    const tiles = fromRack.map((x) => x.tile).concat(fromTable.map((x) => x.tile));
+    slots = RL.place(slots, tiles, slot == null ? RL.end(slots) : slot);
+    if (!res && RL.same(slots, state.rackSlots)) return false;
+
+    pushUndo();
+    setSlots(slots);
+    if (res) {
+      state.workTable = tidy(res.table);
+      state.freshTiles = res.fresh;
+    }
+    clearSelection();
+    feel('move');
+    if (srcs.length > 1) say(srcs.length + ' אבנים הוזזו');
+    render();
     saveDraft();
     return true;
   }
@@ -902,64 +1094,49 @@
     };
   }
 
-  /**
-   * מזהה לאן האבן תיפול לפי נקודה על המסך, כולל באיזה *מקום* בתוך הצירוף.
-   * נקודת ההכנסה נקבעת לפי אמצע כל אבן, כמו בכל עורך שמסדרים בו פריטים.
-   */
-  function dropTargetAt(x, y) {
-    const under = document.elementFromPoint(x, y);
-    if (!under) return null;
-
-    if (under.closest('.set-new')) return { kind: 'new' };
-
-    const rackEl = under.closest('#rack');
-    if (rackEl) return { kind: 'rack', insertAt: insertIndex(rackEl, x) };
-
-    const setEl = under.closest('.set');
-    if (setEl) {
-      return {
-        kind: 'set',
-        setIndex: Number(setEl.dataset.set),
-        insertAt: insertIndex(setEl, x),
-      };
-    }
-    // נפילה על השולחן עצמו ולא על צירוף => צירוף חדש
-    if (under.closest('#table')) return { kind: 'new' };
-    return null;
-  }
-
-  /** כמה אבנים נמצאות "לפני" הנקודה. ב-RTL הכיוון הפוך. */
-  function insertIndex(container, x) {
-    const rects = [...container.querySelectorAll('.tile')]
-      .filter((n) => !n.classList.contains('is-dragging'))
-      .map((n) => n.getBoundingClientRect());
-    return M.insertIndex(rects, x, true);
-  }
-
   /* ------------------------------ הקשה ---------------------------------- */
 
-  function handleTap(node, container) {
+  /**
+   * מיקום ההכנסה בין האבנים *שנשארות* (כך moves.js סופר), כשהיעד הוא
+   * מקום fullIndex ברשימה המלאה של המגש או של צירוף
+   */
+  function keptIndex(srcs, from, setIndex, fullIndex) {
+    return fullIndex - srcs.filter((s) => s.from === from && s.setIndex === setIndex && s.tileIndex < fullIndex).length;
+  }
+
+  /**
+   * @param {boolean} [additive] Ctrl/Shift או לחיצה ארוכה: להוסיף לבחירה
+   *   (או להוריד ממנה) במקום להזיז אליה
+   */
+  function handleTap(node, container, additive) {
     if (!myTurn() || state.aiRunning) return;
 
     if (node) {
       const src = sourceOf(node);
+      if (additive) {
+        toggleSelected(src);
+        feel('pick');
+        render();
+        return;
+      }
       if (isSelected(src.from, src.setIndex, src.tileIndex)) {
         clearSelection();
         render();
         return;
       }
       // יש בחירה קודמת => ההקשה הזו היא היעד
-      if (state.selection) {
-        const sel = state.selection;
-        const samePlace = sel.from === src.from && sel.setIndex === src.setIndex;
+      const sel = state.selection;
+      if (sel) {
+        // הכול מאותו מקום כמו האבן שהוקשה => זו בחירה חדשה, לא הזזה
+        const samePlace = sel.every((x) => x.from === src.from && x.setIndex === src.setIndex);
         if (!samePlace) {
           const dst = src.from === 'rack'
-            ? { kind: 'rack', insertAt: src.tileIndex }
-            : { kind: 'set', setIndex: src.setIndex, insertAt: src.tileIndex + 1 };
+            ? { kind: 'rack', slot: Number(node.dataset.slot) }
+            : { kind: 'set', setIndex: src.setIndex, insertAt: keptIndex(sel, 'table', src.setIndex, src.tileIndex + 1) };
           if (applyMove(sel, dst)) return;
         }
       }
-      state.selection = src;
+      state.selection = [src];
       render();
       return;
     }
@@ -1062,11 +1239,18 @@
       e.preventDefault();
       if (!cursor.on) { cursor.on = true; paintCursor(); return; }
 
+      // Shift+Enter: מוסיף את האבן שתחת הסמן לבחירה (או מוריד אותה)
+      if (e.shiftKey && cursor.zone === 'rack') {
+        const src = cursorSource();
+        if (src) { toggleSelected(src); render(); paintCursor(); }
+        return;
+      }
+
       if (!state.selection) {
         // בחירה — רק ממגש, כי משם מניחים
         const src = cursorSource();
         if (!src) { toast('בחרו אבן מהמגש'); return; }
-        state.selection = src;
+        state.selection = [src];
         render();
         paintCursor();
         return;
@@ -1109,7 +1293,7 @@
   });
 
   el.table.addEventListener('click', (e) => {
-    if (dragMoved) return; // סוף גרירה אינו הקשה
+    if (drag.moved) return; // סוף גרירה אינו הקשה
     if (!myTurn() || state.aiRunning) return;
 
     if (e.target.closest('.set-new') && state.selection) {
@@ -1122,195 +1306,52 @@
       applyMove(state.selection, { kind: 'set', setIndex: Number(setEl.dataset.set) });
       return;
     }
-    handleTap(tileEl, 'table');
+    handleTap(tileEl, 'table', additiveClick(e));
   });
 
   el.rack.addEventListener('click', (e) => {
-    if (dragMoved) return;
-    handleTap(e.target.closest('.tile'), 'rack');
+    if (drag.moved) return;
+    // הקשה על משבצת ריקה כשיש בחירה — מניחים בדיוק שם
+    const cell = e.target.closest('.rack-slot');
+    if (cell && state.selection && myTurn() && !state.aiRunning) {
+      applyMove(state.selection, { kind: 'rack', slot: Number(cell.dataset.slot) });
+      return;
+    }
+    handleTap(e.target.closest('.tile'), 'rack', additiveClick(e));
   });
+
+  /** קליק שמוסיף לבחירה: Ctrl/Cmd/Shift */
+  function additiveClick(e) {
+    return !!(e.ctrlKey || e.metaKey || e.shiftKey);
+  }
 
   /* ------------------------------ גרירה --------------------------------- */
 
-  /*
-   * גרירה ממומשת ב-Pointer Events ולא ב-HTML5 drag&drop, שאינו נתמך במגע.
-   * האבן המקורית נשארת דהויה במקומה ועותק "עף" עם האצבע, כך שרואים גם
-   * מאיפה וגם לאן. סף של 6px מפריד בין גרירה להקשה.
-   */
-  let dragSrc = null;
-  let dragGhost = null;
-  let dragMoved = false;
-  let dragStart = null;
-  let dragPointerId = null;
-  const DRAG_THRESHOLD = 6;
-  /*
-   * כמה פיקסלים האבן הנגררת "מרחפת" מעל האצבע. בלי זה האצבע מכסה בדיוק
-   * את האבן ואת קו ההכנסה, ושיבוץ מדויק הופך לניחוש. ההרמה חלה גם על
-   * נקודת הבדיקה של היעד, כך שהקו נבנה במקום שבו האבן *נראית*, לא מתחת
-   * לאצבע.
-   */
-  const DRAG_LIFT = 46;
-
-  /*
-   * הגרירה מתעדכנת פעם אחת לכל פריים (requestAnimationFrame) ולא בכל
-   * אירוע pointermove. בלי זה נעשית עבודה כפולה כשהדפדפן שולח כמה אירועים
-   * בין ציור לציור — וזו אחת הסיבות לקרטוע. lastPointer מחזיק את המיקום
-   * האחרון, ו-flushDrag מצייר אותו.
-   */
-  let dragRaf = null;
-  let lastPointer = null;
-  /* מפתח היעד האחרון — קו ההכנסה נבנה מחדש רק כשהיעד באמת השתנה, ולא
-   * בכל פריים. הכנסת האלמנט לרשת מזיזה את כל האבנים, ולעשות זאת שישים
-   * פעם בשנייה זה מה שגרם לאבנים "לרקוד". */
-  let lastDropKey = null;
-
-  function onPointerDown(e) {
-    if (!myTurn() || state.aiRunning) return;
-    if (e.button != null && e.button !== 0) return;
-    const node = e.target.closest('.tile');
-    if (!node) return;
-
-    dragSrc = { node, loc: sourceOf(node) };
-    dragStart = { x: e.clientX, y: e.clientY };
-    dragMoved = false;
-    dragPointerId = e.pointerId;
-  }
-
-  function onPointerMove(e) {
-    if (!dragSrc) return;
-    const dx = e.clientX - dragStart.x;
-    const dy = e.clientY - dragStart.y;
-
-    if (!dragMoved) {
-      if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-      dragMoved = true;
-      beginGhost(e);
-    }
-    e.preventDefault();
-    lastPointer = { x: e.clientX, y: e.clientY };
-    if (dragRaf == null) dragRaf = requestAnimationFrame(flushDrag);
-  }
-
-  /** מצייר את המצב האחרון פעם אחת בפריים. */
-  /*
-   * נקודת ההרמה חלה רק מעל השולחן. מעל המגש אין הרמה — אחרת סידור־מחדש
-   * בתוך המגש היה מכוון לנקודה שמעליו (על השולחן) והאבן לא הייתה חוזרת
-   * למגש. כך ההרמה עוזרת לשיבוץ מדויק בשולחן בלי לשבור את המגש.
-   */
-  function dragPoint(x, y) {
-    const under = document.elementFromPoint(x, y);
-    const overRack = under && under.closest('#rack');
-    return { x, y: overRack ? y : y - DRAG_LIFT };
-  }
-
-  function flushDrag() {
-    dragRaf = null;
-    if (!dragGhost || !lastPointer) return;
-    const p = dragPoint(lastPointer.x, lastPointer.y);
-    moveGhost(p.x, p.y);
-    highlightDrop(p.x, p.y);
-  }
-
-  function beginGhost(e) {
-    const rect = dragSrc.node.getBoundingClientRect();
-    dragGhost = dragSrc.node.cloneNode(true);
-    dragGhost.classList.add('drag-ghost');
-    dragGhost.classList.remove('is-selected', 'is-dragging');
-    dragGhost.style.width = rect.width + 'px';
-    dragGhost.style.height = rect.height + 'px';
-    document.body.appendChild(dragGhost);
-    dragSrc.node.classList.add('is-dragging');
-    /* לוכדים את המצביע כך שהאירועים ממשיכים להגיע גם אם האצבע יוצאת
-     * מהאבן — מונע "נפילת" גרירה באמצע תנועה מהירה */
-    try { dragSrc.node.setPointerCapture(dragPointerId); } catch (err) {}
-    clearSelection();
-    lastDropKey = null;
-    feel('pick');
-    const p = dragPoint(e.clientX, e.clientY);
-    moveGhost(p.x, p.y);
-  }
-
-  function moveGhost(x, y) {
-    if (!dragGhost) return;
-    /* transform בלבד — ללא left/top — כדי שלא יופעל layout בכל תזוזה.
-     * הסקאלה והסיבוב עדינים כדי שהתחושה תהיה חלקה ולא "קופצת". */
-    dragGhost.style.transform =
-      'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%) scale(1.12) rotate(-2deg)';
-  }
-
-  /** מסמן את היעד ומצייר קו הכנסה — רק כשהיעד השתנה מהפריים הקודם. */
-  function highlightDrop(x, y) {
-    const dst = dropTargetAt(x, y);
-    const key = dst
-      ? dst.kind + ':' + (dst.setIndex != null ? dst.setIndex : '') + ':' +
-        (dst.insertAt != null ? dst.insertAt : '')
-      : 'none';
-    if (key === lastDropKey) return; // שום דבר לא השתנה — לא נוגעים ב-DOM
-    lastDropKey = key;
-
-    document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
-    const old = document.querySelector('.drop-caret');
-    if (old) old.remove();
-
-    if (!dst) return;
-
-    if (dst.kind === 'new') {
-      const slot = document.querySelector('.set-new');
-      if (slot) slot.classList.add('is-target');
-      return;
-    }
-
-    const host = dst.kind === 'rack'
-      ? el.rack
-      : el.table.querySelector('.set[data-set="' + dst.setIndex + '"]');
-    if (!host) return;
-    host.classList.add('is-target');
-
-    const mark = document.createElement('div');
-    mark.className = 'drop-caret';
-    const tiles = [...host.querySelectorAll('.tile')].filter(
-      (n) => !n.classList.contains('is-dragging')
-    );
-    const before = tiles[dst.insertAt];
-    if (before) host.insertBefore(mark, before);
-    else host.appendChild(mark);
-  }
-
-  function onPointerUp(e) {
-    if (!dragSrc) return;
-    const src = dragSrc.loc;
-    const wasDrag = dragMoved;
-
-    if (dragRaf != null) { cancelAnimationFrame(dragRaf); dragRaf = null; }
-    lastPointer = null;
-    lastDropKey = null;
-    try { dragSrc.node.releasePointerCapture(dragPointerId); } catch (err) {}
-    dragPointerId = null;
-
-    if (dragGhost) { dragGhost.remove(); dragGhost = null; }
-    dragSrc.node.classList.remove('is-dragging');
-    document.querySelectorAll('.is-target').forEach((n) => n.classList.remove('is-target'));
-    const caret = document.querySelector('.drop-caret');
-    if (caret) caret.remove();
-    dragSrc = null;
-
-    if (!wasDrag) return; // הקשה רגילה — ה-click יטפל
-
-    const p = dragPoint(e.clientX, e.clientY);
-    const dst = dropTargetAt(p.x, p.y);
-    if (dst) applyMove(src, dst);
-    else render();
-
-    // מונע מה-click שאחרי השחרור להיחשב כבחירה
-    setTimeout(() => { dragMoved = false; }, 0);
-  }
-
-  [el.table, el.rack].forEach((zone) => {
-    zone.addEventListener('pointerdown', onPointerDown);
+  /* js/rummikub/drag.js. ההחלטות (מה מותר, מה קורה בשחרור) נשארות כאן */
+  const drag = window.RummikubDrag.attach({
+    table: el.table,
+    rack: el.rack,
+    canStart: () => myTurn() && !state.aiRunning,
+    sourceOf,
+    nodeOf,
+    /* גרירה של אבן נבחרת, כשנבחרו כמה, לוקחת את כולן */
+    groupOf: (src) => {
+      const sel = state.selection;
+      if (!sel || sel.length < 2 || !isSelected(src.from, src.setIndex, src.tileIndex)) return null;
+      return sel.map((s) => ({ loc: s, node: nodeOf(s) })).filter((x) => x.node);
+    },
+    onLongPress: (src) => {
+      toggleSelected(src);
+      feel('pick');
+      render();
+    },
+    onPick: (group) => {
+      if (!group) clearSelection();
+      feel('pick');
+    },
+    onDrop: applyMove,
+    onCancel: render,
   });
-  document.addEventListener('pointermove', onPointerMove, { passive: false });
-  document.addEventListener('pointerup', onPointerUp);
-  document.addEventListener('pointercancel', onPointerUp);
 
   /* --------------------------------------------------------------------- */
   /* מיון המגש                                                              */
@@ -1323,13 +1364,23 @@
         ? [T.tileColorIndex(t), T.tileNumber(t)]
         : [T.tileNumber(t), T.tileColorIndex(t)];
     };
-    state.workRack.sort((a, b) => {
+    const sorted = state.workRack.slice().sort((a, b) => {
       const ka = key(a);
       const kb = key(b);
       return ka[0] - kb[0] || ka[1] - kb[1];
     });
+    // לפי צבע: חור בין צבע לצבע, כמו שמסדרים מגש אמיתי. ג'וקרים — לחוד
+    const groups = [];
+    for (const t of sorted) {
+      const k = by === 'color' ? key(t)[0] : (T.isJoker(t) ? 99 : 0);
+      const last = groups[groups.length - 1];
+      if (last && last.k === k) last.tiles.push(t);
+      else groups.push({ k, tiles: [t] });
+    }
+    setSlots(RL.packed(groups.map((g) => g.tiles), rackCols || measureCols()));
     clearSelection();
     render();
+    saveDraft();
   }
 
   /*
@@ -1366,10 +1417,12 @@
       return T.tileNumber(a) - T.tileNumber(b) || T.tileColorIndex(a) - T.tileColorIndex(b);
     });
 
-    state.workRack = [].concat.apply([], groups).concat(leftovers);
+    // כל צירוף לחוד, עם חור ביניהם, והשאר אחריהם
+    setSlots(RL.packed(groups.concat([leftovers]), rackCols || measureCols()));
     clearSelection();
     feel('pick');
     render();
+    saveDraft();
 
     const inSets = groups.reduce((s, g) => s + g.length, 0);
     toast(groups.length === 1
@@ -1392,11 +1445,17 @@
   function beginTurn() {
     undoStack.length = 0;
     state.workTable = tidy(state.game.snapshotTable());
-    state.workRack = state.game.currentRack.slice();
+    /*
+     * המגש שעל המסך הוא תמיד שלי (מושב 0), לא של מי שתורו עכשיו. פעם זה
+     * היה currentRack — ורענון באמצע תור של יריב הציג לרגע את האבנים
+     * *שלו* במגש. בטורניר, שבו יריב פותח כל סבב שני, זה היה קורה כל הזמן
+     */
+    syncRack(state.game.racks[0]);
     state.freshTiles = [];
     clearSelection();
     render();
-    startTimer();
+    saveSlots();
+    if (myTurn()) startTimer();
   }
 
   function resetTurn() {
@@ -1491,19 +1550,24 @@
     }
     if (d.stalemate) { saveGame(); return endGame(); }
     if (d.empty) toast('הבריכה ריקה — התור עובר');
-    if (state.prefs.autoSort) {
-      g.racks[0].sort((a, b) => {
-        const na = T.isJoker(a) ? 99 : T.tileNumber(a);
-        const nb = T.isJoker(b) ? 99 : T.tileNumber(b);
-        return na - nb || T.tileColorIndex(a) - T.tileColorIndex(b);
-      });
-    }
     /*
      * המשיכה כבר העבירה את התור, ולכן currentRack הוא כבר של היריב.
      * בלי העדכון הזה מונה "ביד" היה מציג את המצב שלפני המשיכה עד שהתור
-     * חוזר אליי — האבן שנמשכה פשוט לא נראתה
+     * חוזר אליי — האבן שנמשכה פשוט לא נראתה.
+     *
+     * האבן החדשה נכנסת אחרי האבן האחרונה, ושאר הסידור נשאר. עם מיון
+     * אוטומטי — המגש כולו ממוין לפי מספר
      */
-    state.workRack = g.racks[0].slice();
+    syncRack(g.racks[0]);
+    if (state.prefs.autoSort) {
+      setSlots(state.workRack.slice().sort((a, b) => {
+        const na = T.isJoker(a) ? 99 : T.tileNumber(a);
+        const nb = T.isJoker(b) ? 99 : T.tileNumber(b);
+        return na - nb || T.tileColorIndex(a) - T.tileColorIndex(b);
+      }));
+    }
+    drawnTile = d.tile;
+    saveSlots();
 
     saveGame();
     render();
@@ -1540,6 +1604,12 @@
 
       g.table = tidy(g.table);
       state.workTable = g.snapshotTable();
+      if (result.action === 'meld') {
+        const c = chipCenter(who);
+        if (c) flyFrom = { x: c.x, y: c.y, tiles: result.placed.slice() };
+      } else if (before !== g.racks[who].length) {
+        flyBack(who);
+      }
 
       if (result.action === 'meld') {
         logMove(who, v.placed + ' ' + tileCount(result.placed.length), result.placed);
@@ -1585,6 +1655,50 @@
   /* סוף משחק                                                               */
   /* --------------------------------------------------------------------- */
 
+  /*
+   * רגע היציאה. לפני הטבלה — רגע של שקט שבו רואים מה קרה: המגש התרוקן,
+   * מישהו "יצא". אצלי האבנים על השולחן עושות גל; אצל יריב הצ'יפ שלו
+   * זוהר. בלי הרגע הזה הסיום היה חלון שקופץ באמצע הנחה
+   */
+  const GOOUT_MS = 1500;
+  function goOutMoment(g) {
+    const iWon = g.winner === 0;
+    const out = g.winner >= 0 && g.racks[g.winner].length === 0;
+    const info = oppInfo(g.winner);
+
+    const box = document.createElement('div');
+    box.className = 'goout' + (iWon ? ' is-mine' : '');
+    box.setAttribute('aria-hidden', 'true'); // ההכרזה עוברת ב-say()
+    const title = document.createElement('span');
+    title.className = 'goout-title';
+    const sub = document.createElement('span');
+    sub.className = 'goout-sub';
+    if (out) {
+      title.textContent = iWon ? 'יצאת!' : info.name + (info.f ? ' יצאה!' : ' יצא!');
+      sub.textContent = iWon ? 'המגש ריק' : (info.f ? 'המגש שלה ריק' : 'המגש שלו ריק');
+    } else {
+      title.textContent = 'הבריכה נגמרה';
+      sub.textContent = g.winner < 0 ? 'אין מנצח'
+        : (iWon ? 'היד שלך הכי זולה' : (info.f ? 'היד שלה הכי זולה' : 'היד שלו הכי זולה'));
+    }
+    box.append(title, sub);
+    document.getElementById('main').appendChild(box);
+    setTimeout(() => box.remove(), GOOUT_MS + 900);
+
+    if (reducedMotion) return;
+    if (iWon) {
+      el.table.querySelectorAll('.tile').forEach((t, i) => {
+        t.animate(
+          [{ transform: 'none' }, { transform: 'translateY(-12px) scale(1.07)' }, { transform: 'none' }],
+          { duration: 460, delay: Math.min(i * 22, 700), easing: 'cubic-bezier(.3,.7,.3,1)' }
+        );
+      });
+    } else if (g.winner > 0) {
+      const chip = el.opponents.children[g.winner - 1];
+      if (chip) chip.classList.add('is-winner');
+    }
+  }
+
   function endGame() {
     const g = state.game;
     state.aiRunning = false;
@@ -1596,35 +1710,85 @@
     const scores = g.finalScores();
     const iWon = g.winner === 0;
 
-    const stats = readStats();
-    stats.played += 1;
-    if (iWon) stats.won += 1;
-    if (scores[0] > (stats.best || 0)) stats.best = scores[0];
+    /* רישום בטורניר. כבר רשום (רענון ברגע הסיום) — לא סופרים שוב, גם לא בסטטיסטיקות */
+    const fresh = !Match.has(state.match, g.seed);
+    state.match = Match.record(state.match, scores, g.winner, g.seed);
+    saveMatch();
+    const m = state.match;
+    const matchDone = Match.over(m);
 
-    /*
-     * צבירה לצורך ממוצע, ורצף הניצחונות הנוכחי. בלי הצבירה "ממוצע" היה
-     * ניחוש, ובלי הרצף אין שום מדד שמתאפס — וזה מה שגורם למשחק הבא
-     * להיות מעניין
-     */
-    stats.totalScore = (stats.totalScore || 0) + scores[0];
-    stats.streak = iWon ? (stats.streak || 0) + 1 : 0;
-    if ((stats.streak || 0) > (stats.bestStreak || 0)) stats.bestStreak = stats.streak;
+    if (fresh) {
+      const stats = readStats();
+      stats.played += 1;
+      if (iWon) stats.won += 1;
+      if (scores[0] > (stats.best || 0)) stats.best = scores[0];
 
-    store.write(STATS_KEY, stats);
+      /*
+       * צבירה לצורך ממוצע, ורצף הניצחונות הנוכחי. בלי הצבירה "ממוצע" היה
+       * ניחוש, ובלי הרצף אין שום מדד שמתאפס — וזה מה שגורם למשחק הבא
+       * להיות מעניין
+       */
+      stats.totalScore = (stats.totalScore || 0) + scores[0];
+      stats.streak = iWon ? (stats.streak || 0) + 1 : 0;
+      if ((stats.streak || 0) > (stats.bestStreak || 0)) stats.bestStreak = stats.streak;
 
-    el.overTitle.textContent = iWon ? 'ניצחת!' : 'המשחק נגמר';
-    el.overSub.textContent = iWon
-      ? 'רוקנת את המגש'
-      : oppInfo(g.winner).name + ' ' + verbs(g.winner).finishedFirst;
+      if (m.rounds > 1 && matchDone) {
+        stats.matches = (stats.matches || 0) + 1;
+        const lead = Match.leaders(m);
+        if (lead.length === 1 && lead[0] === 0) stats.matchesWon = (stats.matchesWon || 0) + 1;
+      }
+      store.write(STATS_KEY, stats);
+    }
 
-    el.overStats.innerHTML = scores.map((sc, i) => `
-      <div class="win-stat${i === g.winner ? ' is-best' : ''}">
-        <span class="k">${i === 0 ? 'אתה' : oppInfo(i).name}${i === g.winner ? ' 🏆' : ''}</span>
-        <span class="v">${sc}</span>
-      </div>`).join('');
+    const who = (i) => (i === 0 ? 'אתה' : oppInfo(i).name);
+    const roundLine = iWon ? 'רוקנת את המגש' : oppInfo(g.winner).name + ' ' + verbs(g.winner).finishedFirst;
+
+    if (m.rounds <= 1) {
+      el.overTitle.textContent = iWon ? 'ניצחת!' : 'המשחק נגמר';
+      el.overSub.textContent = roundLine;
+      el.overStats.innerHTML = scores.map((sc, i) => `
+        <div class="win-stat${i === g.winner ? ' is-best' : ''}">
+          <span class="k">${who(i)}${i === g.winner ? ' 🏆' : ''}</span>
+          <span class="v">${sc}</span>
+        </div>`).join('');
+      el.btnOverNew.textContent = 'משחק חדש';
+    } else {
+      /*
+       * טבלת הטורניר: הסבב הזה ליד הסך, מסודר מהמוביל. בסוף הטורניר הכותרת
+       * היא הטורניר, לא הסבב — זה מה שבאמת נגמר
+       */
+      const lead = Match.leaders(m);
+      const order = Match.standings(m);
+      if (matchDone) {
+        const sole = lead.length === 1 ? lead[0] : -1;
+        el.overTitle.textContent = sole === 0 ? 'ניצחת בטורניר!'
+          : sole > 0 ? oppInfo(sole).name + (oppInfo(sole).f ? ' ניצחה' : ' ניצח') + ' בטורניר'
+            : 'תיקו בטורניר';
+        el.overSub.textContent = 'סבב אחרון: ' + roundLine;
+      } else {
+        el.overTitle.textContent = 'סבב ' + Match.played(m) + ' מתוך ' + m.rounds;
+        el.overSub.textContent = roundLine;
+      }
+      el.overStats.innerHTML = `
+        <div class="match-table" role="table" aria-label="טבלת הטורניר">
+          <div class="match-row match-head" role="row">
+            <span role="columnheader">שחקן</span>
+            <span role="columnheader">הסבב</span>
+            <span role="columnheader">סה״כ</span>
+          </div>
+          ${order.map((r) => `
+          <div class="match-row${lead.includes(r.seat) ? ' is-lead' : ''}" role="row">
+            <span role="cell">${who(r.seat)}${r.seat === g.winner ? ' 🏆' : ''}</span>
+            <span role="cell" class="num" dir="ltr">${signed(scores[r.seat])}</span>
+            <span role="cell" class="num total" dir="ltr">${signed(r.total)}</span>
+          </div>`).join('')}
+        </div>`;
+      el.btnOverNew.textContent = matchDone ? 'טורניר חדש' : 'לסבב הבא';
+    }
 
     render();
-    setTimeout(() => openModal(el.overModal), 600);
+    goOutMoment(g);
+    setTimeout(() => openModal(el.overModal), GOOUT_MS);
   }
 
   function spawnConfetti() {
@@ -1659,14 +1823,15 @@
       return;
     }
 
-    // מסמנים את האבנים של הצירוף הראשון שנמצא
-    const first = packing.sets[0].map((i) => rack[i]);
-    [...el.rack.children].forEach((node) => {
-      if (first.includes(Number(node.dataset.tile))) node.classList.add('is-selected');
-    });
+    /*
+     * הצירוף הראשון שנמצא נבחר באמת — לא רק נצבע. כך גרירה אחת או הקשה
+     * על "צירוף חדש" מניחה אותו כולו
+     */
+    state.selection = packing.sets[0].map((i) => ({ from: 'rack', setIndex: -1, tileIndex: i, tile: rack[i] }));
+    render();
     toast(g.melded[0]
-      ? 'אפשר להניח את הצירוף המסומן'
-      : 'פתיחה אפשרית בשווי ' + packing.value);
+      ? 'הצירוף המסומן נבחר — גררו אותו לשולחן'
+      : 'פתיחה אפשרית בשווי ' + packing.value + ' — הצירוף הראשון נבחר');
   }
 
   /* --------------------------------------------------------------------- */
@@ -1691,7 +1856,23 @@
   /* משחק חדש / טעינה                                                       */
   /* --------------------------------------------------------------------- */
 
+  /** טורניר חדש לפי ההגדרות, והסבב הראשון שלו */
   function newGame() {
+    state.match = Match.create({
+      rounds: Number(state.prefs.matchRounds) || 1,
+      players: Number(state.prefs.players) || 2,
+    });
+    saveMatch();
+    startRound(true);
+  }
+
+  /** הסבב הבא בטורניר, או טורניר חדש אם הוא נגמר */
+  function nextRound() {
+    if (!state.match || Match.over(state.match)) { newGame(); return; }
+    startRound(false);
+  }
+
+  function startRound(isNew) {
     closeModal(el.overModal);
     lastMove.length = 0;
     thinkingFor = -1;
@@ -1702,22 +1883,34 @@
     saveLog();
     stopTimer();
     justPlayed = [];
+    state.rackSlots = [];
     state.game = new Rummikub({
-      players: Number(state.prefs.players) || 2,
+      players: state.match.players,
       rules: { jokerLock: !!state.prefs.jokerLock },
+      first: Match.firstOf(state.match),
     });
     state.aiRunning = false;
     store.remove(SAVE_KEY + '.draft');
     beginTurn();
     saveGame();
-    toast('משחק חדש');
+    if (!inMatch()) toast('משחק חדש');
+    else if (isNew) toast('טורניר חדש — ' + state.match.rounds + ' סבבים');
+    else toast('סבב ' + Match.roundNo(state.match) + ' מתוך ' + state.match.rounds);
+    // בטורניר הפתיחה עוברת בסבב — אם זה לא אני, היריבים מתחילים
+    if (state.game.turn !== 0) {
+      stopTimer();
+      say(oppInfo(state.game.turn).name + ' ' + (oppInfo(state.game.turn).f ? 'פותחת' : 'פותח') + ' את הסבב');
+      runOpponents();
+    }
   }
 
   /** טיוטת התור נשמרת בנפרד, כדי שרענון באמצע תור לא יאבד סידור. */
   function saveDraft() {
+    saveSlots();
     store.write(SAVE_KEY + '.draft', {
       table: state.workTable,
       rack: state.workRack,
+      slots: state.rackSlots,
       fresh: state.freshTiles,
       turn: state.game.turn,
       moves: state.game.moves,
@@ -1732,7 +1925,9 @@
     const got = [].concat(...d.table, d.rack);
     if (!T.sameMultiset(expect, got)) return false;
     state.workTable = d.table.map((s) => s.slice());
-    state.workRack = d.rack.slice();
+    // המשבצות — רק אם הן באמת אותו מגש; אחרת המגש נבנה מהרשימה
+    if (Array.isArray(d.slots) && T.sameMultiset(RL.compact(d.slots), d.rack)) setSlots(d.slots);
+    else { state.rackSlots = []; syncRack(d.rack); }
     state.freshTiles = d.fresh.slice();
     return true;
   }
@@ -1755,7 +1950,7 @@
   /* --------------------------------------------------------------------- */
 
   const readStats = () => store.read(STATS_KEY, {
-    played: 0, won: 0, best: 0, totalScore: 0, streak: 0, bestStreak: 0,
+    played: 0, won: 0, best: 0, totalScore: 0, streak: 0, bestStreak: 0, matches: 0, matchesWon: 0,
   });
 
   function renderStats() {
@@ -1764,13 +1959,17 @@
     const avg = s.played ? Math.round((s.totalScore || 0) / s.played) : 0;
 
     const rows = [
-      ['משחקים', String(s.played || 0)],
+      ['משחקים (סבבים)', String(s.played || 0)],
       ['ניצחונות', s.played ? s.won + ' (' + rate + '%)' : '0'],
       ['הניקוד הגבוה ביותר', String(s.best || 0)],
       ['ניקוד ממוצע', s.played ? String(avg) : '—'],
       ['רצף ניצחונות נוכחי', String(s.streak || 0)],
       ['הרצף הארוך ביותר', String(s.bestStreak || 0)],
     ];
+    if (s.matches) {
+      rows.push(['טורנירים שהושלמו', String(s.matches)]);
+      rows.push(['ניצחונות בטורנירים', s.matchesWon + ' (' + Math.round(((s.matchesWon || 0) / s.matches) * 100) + '%)']);
+    }
 
     el.statsTable.innerHTML = rows
       .map(([name, value]) =>
@@ -1807,6 +2006,7 @@
     el.optPlayers.value = String(state.prefs.players);
     el.optAiLevel.value = state.prefs.aiLevel;
     el.optTurnTimer.value = String(state.prefs.turnTimer);
+    el.optRounds.value = String(state.prefs.matchRounds || 1);
 
     /*
      * אומרים למשתמש מה באמת קורה במכשיר שלו. באייפון הרטט מגיע מטריק
@@ -1854,6 +2054,22 @@
       savePrefs();
       return;
     }
+    if (e.target === el.optRounds) {
+      state.prefs.matchRounds = Number(el.optRounds.value);
+      savePrefs();
+      /*
+       * אם עוד לא נגמר אף סבב, המשחק הנוכחי פשוט הופך לסבב הראשון של
+       * הטורניר החדש. אחרת — באמצע טורניר — השינוי חל מהטורניר הבא
+       */
+      if (state.match && !Match.played(state.match)) {
+        state.match = Match.create({ rounds: state.prefs.matchRounds, players: state.match.players });
+        saveMatch();
+        render();
+      } else {
+        toast('יחול מהטורניר הבא');
+      }
+      return;
+    }
     if (e.target === el.optPlayers) {
       state.prefs.players = Number(el.optPlayers.value);
       savePrefs();
@@ -1863,13 +2079,19 @@
   });
 
   el.btnNew.addEventListener('click', () => {
-    if (state.game && !state.game.finished && state.game.moves > 2) {
-      confirmAction('להתחיל משחק חדש? ההתקדמות תימחק.', newGame);
+    const m = state.match;
+    // סבב שנגמר באמצע טורניר: הכפתור הוא "לסבב הבא"
+    if (state.game && state.game.finished && inMatch() && !Match.over(m)) { nextRound(); return; }
+    const midMatch = inMatch() && Match.played(m) > 0 && !Match.over(m);
+    if (midMatch) {
+      confirmAction('לפרוש מהטורניר ולהתחיל טורניר חדש? הניקוד המצטבר יימחק.', newGame);
+    } else if (state.game && !state.game.finished && state.game.moves > 2) {
+      confirmAction(inMatch() ? 'להתחיל טורניר חדש? ההתקדמות תימחק.' : 'להתחיל משחק חדש? ההתקדמות תימחק.', newGame);
     } else {
       newGame();
     }
   });
-  el.btnOverNew.addEventListener('click', newGame);
+  el.btnOverNew.addEventListener('click', nextRound);
 
   el.btnConfirmOk.addEventListener('click', () => {
     const fn = state.confirmAction;
@@ -1908,8 +2130,30 @@
     const saved = store.read(SAVE_KEY, null);
     const g = saved ? Rummikub.deserialize(saved) : null;
 
-    if (g && !g.finished) {
+    /*
+     * הטורניר נשמר לחוד. אם הוא לא מתאים למשחק השמור (נשמר לפני שהיה
+     * טורניר, או שמספר השחקנים שונה) — המשחק השמור הוא סבב בודד
+     */
+    const m = store.read(MATCH_KEY, null);
+    state.match = Match.valid(m) && (!g || m.players === g.playerCount)
+      ? m
+      : Match.create({ rounds: 1, players: g ? g.playerCount : Number(state.prefs.players) || 2 });
+
+    if (g && g.finished && inMatch() && !Match.has(state.match, g.seed)) {
+      /* הסבב נגמר והדף נסגר לפני שנרשם — מציגים את הסוף עכשיו, והוא נרשם */
       state.game = g;
+      state.workTable = tidy(g.snapshotTable());
+      syncRack(g.racks[0]);
+      state.freshTiles = [];
+      loadLog();
+      endGame();
+    } else if (g && g.finished && inMatch() && !Match.over(state.match)) {
+      // הסבב נגמר ונרשם, וסגרו את הדף לפני הסבב הבא
+      nextRound();
+    } else if (g && !g.finished) {
+      state.game = g;
+      const sl = store.read(SLOTS_KEY, null);
+      if (sl && sl.seed === g.seed && Array.isArray(sl.slots)) state.rackSlots = sl.slots;
       state.prefs.players = g.playerCount;
       // ההגדרה גוברת על מה שנשמר, אחרת שינוי חוק לא היה תופס במשחק פתוח
       g.setRule('jokerLock', !!state.prefs.jokerLock);

@@ -20,8 +20,8 @@
   font-style: normal;
   font-display: swap;
   font-weight: 300 900;
-  src: url(../fonts/rubik-hebrew.woff2) format("woff2-variations"),
-       url(../fonts/rubik-hebrew.woff2) format("woff2");
+  src: url(../fonts/rubik-hebrew.woff2?v=197b6dbe) format("woff2-variations"),
+       url(../fonts/rubik-hebrew.woff2?v=197b6dbe) format("woff2");
   unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
 }
 @font-face {
@@ -29,8 +29,8 @@
   font-style: normal;
   font-display: swap;
   font-weight: 300 900;
-  src: url(../fonts/rubik-latin.woff2) format("woff2-variations"),
-       url(../fonts/rubik-latin.woff2) format("woff2");
+  src: url(../fonts/rubik-latin.woff2?v=691cd1d9) format("woff2-variations"),
+       url(../fonts/rubik-latin.woff2?v=691cd1d9) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -55,7 +55,8 @@
   --surface-3: #e6e9f3;
   --text: #12141c;
   --text-2: #4c5265;
-  --muted: #6c7287;
+  /* כהה מספיק לניגודיות 4.5:1 גם על --surface-2 (תגיות, משטחים משניים) */
+  --muted: #636a7e;
   --line: #e2e5ef;
   --line-strong: #b4bacb;
   /* "שפה" תחתונה של כפתורים ומשטחים מישושיים */
@@ -117,7 +118,7 @@
   --surface-3: #252b3f;
   --text: #eceef6;
   --text-2: #a4aabd;
-  --muted: #7d8399;
+  --muted: #8d93a8;
   --line: #262c40;
   --line-strong: #4c5571;
   --edge: #0b0d16;
@@ -207,6 +208,13 @@ svg {
   min-height: 100%;
   min-height: 100dvh;
 }
+
+/*
+ * לחיצה כפולה לא מגדילה את הדף (נגיעות מהירות בלוח הן חלק מהמשחק), אבל
+ * צביטה כן — הזום נשאר זמין למי שצריך להגדיל. לוחות עם גרירה מגדירים
+ * touch-action: none משלהם.
+ */
+html { touch-action: manipulation; }
 
 /*
  * מגע במובייל: מבטלים את תפריט ההקשר של לחיצה ארוכה ואת בחירת הטקסט.
@@ -775,6 +783,60 @@ a.logo:hover .logo-mark, a.logo:focus-visible .logo-mark { transform: rotate(0) 
 }
 
 
+/* "יש גרסה חדשה" (js/sw-register.js) — למעלה, כדי לא להתנגש בהודעות
+   של המשחקים שעולות מלמטה */
+.update-bar {
+  position: fixed;
+  inset-inline: 0;
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 75;
+  width: fit-content;
+  max-width: calc(100vw - 20px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 5px 5px 6px;
+  padding-inline-start: 16px;
+  background: rgba(18, 20, 32, .92);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .5);
+  font-size: .84rem;
+  font-weight: 600;
+  animation: drop .36s var(--spring);
+  transition: opacity .25s, transform .25s;
+}
+.update-bar.is-leaving { opacity: 0; transform: translateY(-12px); }
+.update-bar-text { padding-inline-end: 6px; white-space: nowrap; }
+.update-bar-btn {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.update-bar-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, .75);
+  cursor: pointer;
+}
+.update-bar-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@keyframes drop { from { opacity: 0; transform: translateY(-18px) scale(.94); } to { opacity: 1; transform: none; } }
+
 /* --------------------------- מסכים גדולים ------------------------------ */
 
 @media (min-width: 700px) {
@@ -820,6 +882,10 @@ a.logo:hover .logo-mark, a.logo:focus-visible .logo-mark { transform: rotate(0) 
  * מוציאים את האלמנט מעץ הנגישות, וזו בדיוק הסיבה שהטוסטים לא הוכרזו
  * באמינות: הם היו hidden כשלא היה מה להציג
  */
+/* שורות של לוח משחק (js/a11y-grid.js): קיימות בעץ הנגישות, שקופות לפריסה —
+   התאים שבתוכן נשארים פריטים ישירים של רשת ה-CSS של הלוח */
+.a11y-row { display: contents; }
+
 .sr-only {
   position: absolute;
   width: 1px;

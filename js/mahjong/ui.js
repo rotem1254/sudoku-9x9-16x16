@@ -38,22 +38,7 @@
   /* אחסון                                                                  */
   /* --------------------------------------------------------------------- */
 
-  const store = {
-    ok: (() => {
-      try { localStorage.setItem('__p', '1'); localStorage.removeItem('__p'); return true; }
-      catch (e) { return false; }
-    })(),
-    read(k, d) {
-      if (!this.ok) return d;
-      try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : d; }
-      catch (e) { return d; }
-    },
-    write(k, v) {
-      if (!this.ok) return;
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
-    },
-    remove(k) { if (this.ok) { try { localStorage.removeItem(k); } catch (e) {} } },
-  };
+  const store = window.LocalStore;
 
   const DEFAULT_PREFS = {
     theme: 'auto',
@@ -224,7 +209,9 @@
       b.className = 'mj-tile';
       b.dataset.id = String(t.id);
       b.dataset.z = String(t.z); // הבהרה לפי קומה — ב-CSS
-      b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces);
+      // השם בטקסט נסתר (מתעדכן ב-refresh) ולא ב-aria-label: הסמל המצויר
+      // הוא "טקסט נראה" שהיה חייב להופיע בתווית
+      b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces) + '<span class="sr-only"></span>';
       place(t, b);
       state.els.set(t.id, b);
       frag.appendChild(b);
@@ -244,7 +231,7 @@
       node.classList.toggle('is-selected', id === state.selected);
       node.classList.toggle('is-hint', !!state.hint && state.hint.indexOf(id) >= 0);
       node.tabIndex = isFree ? 0 : -1;
-      node.setAttribute('aria-label', Faces.name(g.tiles[id].face) + (isFree ? '' : ', חסומה'));
+      node.lastChild.textContent = Faces.name(g.tiles[id].face) + (isFree ? '' : ', חסומה');
       node.setAttribute('aria-pressed', id === state.selected ? 'true' : 'false');
     });
     renderStatus();
