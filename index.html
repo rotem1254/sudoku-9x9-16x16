@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=33891005">
   <link rel="manifest" href="manifest.webmanifest?v=13a3ee58">
   <link rel="stylesheet" href="css/theme.css?v=e00fcd10">
-  <link rel="stylesheet" href="css/hub.css?v=1fdd91ca">
+  <link rel="stylesheet" href="css/hub.css?v=dbdd53a6">
 </head>
 <body>
 
@@ -30,6 +30,9 @@
       <span class="logo-text">משחקים</span>
     </h1>
     <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="btnBackup" aria-label="גיבוי ההתקדמות" title="גיבוי ההתקדמות">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 4.8 6v5.4c0 4.4 3 8.3 7.2 9.4 4.2-1.1 7.2-5 7.2-9.4V6L12 3.2z"/><path d="M8.6 12.2l2.3 2.3 4.5-4.6"/></svg>
+      </button>
       <button type="button" class="icon-btn" id="btnTheme" aria-label="החלפת ערכת נושא" title="ערכת נושא">
         <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>
@@ -42,6 +45,17 @@
     <h2 class="hub-title">מה <em>משחקים</em> היום?</h2>
     <p class="hub-intro">הכול רץ בדפדפן — בלי התקנה, בלי חשבון, וההתקדמות נשמרת אצלך במכשיר.</p>
   </section>
+
+  <aside class="backup-nudge" id="backupNudge" hidden>
+    <span class="backup-nudge-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3.2 4.8 6v5.4c0 4.4 3 8.3 7.2 9.4 4.2-1.1 7.2-5 7.2-9.4V6L12 3.2z"/><path d="M12 8.5v4.2M12 15.6v.1"/></svg>
+    </span>
+    <p class="backup-nudge-text"><strong>ההתקדמות שמורה רק בדפדפן הזה.</strong> קובץ גיבוי שומר עליה גם אם הנתונים יימחקו.</p>
+    <div class="backup-nudge-actions">
+      <button type="button" class="btn btn-primary btn-small" id="nudgeBackup">גיבוי</button>
+      <button type="button" class="link-btn" id="nudgeLater">לא עכשיו</button>
+    </div>
+  </aside>
 
   <h2 class="hub-section"><span>כל המשחקים</span></h2>
 
@@ -312,6 +326,46 @@
   </footer>
 </div>
 
+<!-- ============================ גיבוי ושחזור ============================ -->
+<div class="modal" id="backupModal" hidden>
+  <div class="modal-card backup-card" role="dialog" aria-modal="true" aria-labelledby="backupTitle" aria-describedby="backupSub">
+    <span class="backup-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3.2 4.8 6v5.4c0 4.4 3 8.3 7.2 9.4 4.2-1.1 7.2-5 7.2-9.4V6L12 3.2z"/><path d="M8.6 12.2l2.3 2.3 4.5-4.6"/></svg>
+    </span>
+    <h2 class="modal-title" id="backupTitle">שמירת ההתקדמות</h2>
+    <p class="modal-sub" id="backupSub">משחקים שמורים, שיאים והגדרות נשמרים רק בדפדפן הזה. קובץ גיבוי מחזיר אותם אחרי מחיקת נתונים, או מעביר אותם למכשיר אחר.</p>
+
+    <dl class="backup-status">
+      <div class="backup-row"><dt>במכשיר</dt><dd id="bkData">—</dd></div>
+      <div class="backup-row"><dt>גיבוי אחרון</dt><dd id="bkLast">—</dd></div>
+      <div class="backup-row"><dt>הגנה מפני מחיקה</dt><dd id="bkPersist">—</dd></div>
+    </dl>
+    <button type="button" class="link-btn backup-persist" id="bkPersistBtn" hidden>הפעלת הגנה מפני מחיקה</button>
+    <p class="backup-tip" id="bkTip" hidden>באייפון: <strong>שיתוף ← הוספה למסך הבית</strong> שומר על הנתונים לאורך זמן.</p>
+
+    <div class="backup-actions">
+      <button type="button" class="btn btn-primary" id="bkSave">שמירת קובץ גיבוי</button>
+      <button type="button" class="btn btn-ghost" id="bkRestore">שחזור מקובץ</button>
+      <button type="button" class="link-btn" data-close-modal>סגירה</button>
+    </div>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>
+  </div>
+</div>
+
+<div class="modal" id="restoreModal" hidden>
+  <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="restoreTitle" aria-describedby="restoreSub">
+    <h2 class="modal-title" id="restoreTitle">לשחזר את הגיבוי?</h2>
+    <p class="modal-sub" id="restoreSub"></p>
+    <p class="backup-games" id="restoreGames"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close-modal>ביטול</button>
+      <button type="button" class="btn btn-primary" id="restoreGo">שחזור</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
 <script>
 /* =============================================================================
  * הסקריפט של המרכז קטן ועצמאי בכוונה: הוא רק מיישר את ערכת הנושא ומציג
@@ -540,6 +594,9 @@
 })();
 </script>
 <script src="js/announce.js?v=b637ed5a"></script>
-<script src="js/sw-register.js?v=89122463"></script>
+<script src="js/modal.js?v=66375e94"></script>
+<script src="js/backup.js?v=4b66dabb"></script>
+<script src="js/backup-ui.js?v=bc334295"></script>
+<script src="js/sw-register.js?v=f554990f"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = '3fe71c54';
+const VERSION = '04d80e65';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -45,7 +45,7 @@ const PRECACHE = [
   'css/bubbles.css?v=02fd01c0',
   'css/cards.css?v=b851b26c',
   'css/chess.css?v=77113ccc',
-  'css/hub.css?v=1fdd91ca',
+  'css/hub.css?v=dbdd53a6',
   'css/mahjong.css?v=1fdc6230',
   'css/poker.css?v=e180a74c',
   'css/rummikub.css?v=e664588b',
@@ -67,6 +67,8 @@ const PRECACHE = [
   'js/backgammon/engine.js?v=7beee2ea',
   'js/backgammon/ui.js?v=c2ace174',
   'js/backgammon/weights.js?v=de5b6701',
+  'js/backup-ui.js?v=bc334295',
+  'js/backup.js?v=4b66dabb',
   'js/blackjack/engine.js?v=599fe742',
   'js/blackjack/ui.js?v=fd755d6d',
   'js/blockblast/deal.js?v=55be3462',
@@ -100,7 +102,7 @@ const PRECACHE = [
   'js/solitaire/ui.js?v=f9ae1aca',
   'js/sound.js?v=9f3fcaa6',
   'js/storage.js?v=f122e7d0',
-  'js/sw-register.js?v=89122463',
+  'js/sw-register.js?v=f554990f',
   'js/table-fx.js?v=b7942b8f',
   'js/tetris/engine.js?v=c1343ef4',
   'js/tetris/ui.js?v=c1f92a5f',
