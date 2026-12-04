@@ -86,6 +86,24 @@ const hashOf = (rel) =>
 const assets = collectAssets().sort();
 const hashes = new Map(assets.map((a) => [a, hashOf(a)]));
 
+/*
+ * גם url() בתוך CSS (הגופנים) מקבל ?v=. בלי זה הגופן נשאר בכתובת קבועה,
+ * ואי אפשר היה לתת לו מטמון ארוך (immutable ב-vercel.json) — גופן שהוחלף
+ * לא היה מגיע למי שכבר ביקר. ה-hash של קובץ CSS מחושב *אחרי* העדכון,
+ * כך שגופן חדש משנה גם את הכתובת של ה-CSS שמפנה אליו.
+ */
+const cssOut = new Map();
+for (const css of assets.filter((a) => a.endsWith('.css'))) {
+  const src = fs.readFileSync(path.join(ROOT, css), 'utf8');
+  const out = src.replace(/url\((['"]?)([^'")?#:]+)(\?v=[^'")]*)?\1\)/g, (full, q, ref) => {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(css), ref));
+    if (!hashes.has(target) || target.endsWith('.css')) return full;
+    return `url(${q}${ref}?v=${hashes.get(target)}${q})`;
+  });
+  cssOut.set(css, out);
+  hashes.set(css, crypto.createHash('sha256').update(out).digest('hex').slice(0, 8));
+}
+
 /** גרסה כוללת — משתנה אם *משהו* השתנה. משמשת כשם המטמון ב-sw.js. */
 const globalVersion = crypto
   .createHash('sha256')
@@ -104,6 +122,8 @@ function write(rel, next) {
   return true;
 }
 
+cssOut.forEach((out, css) => write(css, out));
+
 /* ------------------------- עדכון דפי ה-HTML -------------------------- */
 
 for (const page of PAGES) {
@@ -118,6 +138,15 @@ for (const page of PAGES) {
     if (!hashes.has(key)) return full;
     return `${attr}="${file}?v=${hashes.get(key)}"`;
   });
+
+  // הגרסה הכוללת בכל דף — sw-register.js משווה אותה לגרסה של ה-Service
+  // Worker כדי לדעת אם להציע רענון
+  const meta = `<meta name="app-version" content="${globalVersion}">`;
+  if (/<meta name="app-version" content="[^"]*">/.test(html)) {
+    html = html.replace(/<meta name="app-version" content="[^"]*">/, meta);
+  } else {
+    html = html.replace(/(<meta charset="[^"]*">)/i, `$1\n  ${meta}`);
+  }
 
   write(page, html);
 }

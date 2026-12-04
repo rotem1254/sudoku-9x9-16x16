@@ -63,7 +63,7 @@ section('כל מפתח שהקוד כותב — נכלל בגיבוי');
       else if (e.name.endsWith('.js')) files.push(abs);
     }
   })(path.join(ROOT, 'js'));
-  files.push(path.join(ROOT, 'index.html'));
+  files.push(path.join(ROOT, 'index.html')); // שאריות — הסקריפט של המרכז עבר ל-js/hub.js
 
   /* כל מחרוזת בצורה 'משהו.v1.משהו' — כך כל המשחקים בונים את המפתחות */
   const found = new Set();

@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = '075aa7e6';
+const VERSION = 'b6a96020';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -54,7 +54,7 @@ const PRECACHE = [
   'css/solitaire.css?v=b7888636',
   'css/sudoku.css?v=475e83e2',
   'css/tetris.css?v=c5f994f5',
-  'css/theme.css?v=d26fcffe',
+  'css/theme.css?v=b9722551',
   'fonts/rubik-hebrew.woff2?v=197b6dbe',
   'fonts/rubik-latin.woff2?v=691cd1d9',
   'icon.svg?v=eb3fe95c',
@@ -88,6 +88,7 @@ const PRECACHE = [
   'js/game.js?v=ca37d4be',
   'js/haptics.js?v=88d431f4',
   'js/howto.js?v=1ebd845d',
+  'js/hub.js?v=359ff60b',
   'js/mahjong/engine.js?v=4cdc70a1',
   'js/mahjong/faces.js?v=de8a2f34',
   'js/mahjong/ui.js?v=eff56119',
@@ -105,10 +106,11 @@ const PRECACHE = [
   'js/solitaire/ui.js?v=5f9e4d73',
   'js/sound.js?v=9f3fcaa6',
   'js/storage.js?v=38272ed6',
-  'js/sw-register.js?v=f554990f',
+  'js/sw-register.js?v=9d32935b',
   'js/table-fx.js?v=b7942b8f',
   'js/tetris/engine.js?v=c1343ef4',
   'js/tetris/ui.js?v=c1f92a5f',
+  'js/theme-init.js?v=c7f3c5c5',
   'js/ui-math.js?v=28bacf43',
   'js/ui.js?v=335b1ad7',
   'manifest.webmanifest?v=13a3ee58',
@@ -199,6 +201,12 @@ self.addEventListener('activate', (event) => {
       )
       .then(() => self.clients.claim())
   );
+});
+
+/* הדף שואל איזו גרסה פעילה — כדי להציע רענון רק כשהקוד שלו באמת ישן
+   (js/sw-register.js) */
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'version' && event.ports[0]) event.ports[0].postMessage(VERSION);
 });
 
 self.addEventListener('fetch', (event) => {
