@@ -10,6 +10,7 @@ require(path.join(__dirname, '..', 'js', 'rummikub', 'engine.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'solver.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'ai.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'moves.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'match.js'));
 
 const Rummikub = globalThis.Rummikub;
 const T = globalThis.RummikubTiles;
@@ -1002,6 +1003,62 @@ section('הזזת אבנים — אחת או כמה יחד (moves.js)');
     check('אבן שנבחרה פעמיים זזה פעם אחת', r.ok && r.table[0].length === 1 && r.rack.length === 1);
   }
 }
+
+/* --------------------------------------------------------------------- */
+
+section('טורניר של כמה סבבים (match.js)');
+
+{
+  const M = globalThis.RummikubMatch;
+
+  let m = M.create({ rounds: 3, players: 3 });
+  check('טורניר חדש: 3 סבבים, אפס לכולם', m.rounds === 3 && m.totals.join() === '0,0,0' && !M.over(m));
+  check('הסבב הראשון — מושב 0 פותח', M.firstOf(m) === 0 && M.roundNo(m) === 1);
+  check('מספר סבבים לא חוקי נופל לסבב אחד', M.create({ rounds: 4 }).rounds === 1);
+
+  m = M.record(m, [40, -25, -15], 0, 111);
+  check('הסך מצטבר', m.totals.join() === '40,-25,-15');
+  check('הפתיחה עוברת: בסבב השני פותח מושב 1', M.firstOf(m) === 1 && M.roundNo(m) === 2);
+  const again = M.record(m, [40, -25, -15], 0, 111);
+  check('אותו סבב לא נרשם פעמיים', again.history.length === 1 && again.totals.join() === '40,-25,-15');
+
+  m = M.record(m, [-30, 50, -20], 1, 222);
+  check('המוביל אחרי שני סבבים', M.leaders(m).join() === '1' && M.standings(m)[0].seat === 1);
+  m = M.record(m, [-5, -10, 15], 2, 333);
+  check('אחרי 3 סבבים הטורניר נגמר', M.over(m) && M.played(m) === 3 && M.roundNo(m) === 3);
+  check('סבב רביעי לא נרשם', M.record(m, [1, 2, -3], 0, 444).history.length === 3);
+  check('הטורניר עובר JSON כמו שהוא', M.valid(JSON.parse(JSON.stringify(m))));
+  check('נתונים שבורים נדחים', !M.valid({ v: 1, rounds: 3, players: 2, totals: [0], history: [] }) && !M.valid(null));
+
+  // תיקו בסך: מי שניצח יותר סבבים קודם בטבלה, אבל שניהם מובילים
+  let tie = M.create({ rounds: 3, players: 2 });
+  tie = M.record(tie, [10, -10], 0, 1);
+  tie = M.record(tie, [-30, 30], 1, 2);
+  tie = M.record(tie, [20, -20], 0, 3);
+  check('תיקו בסך: שני מובילים', M.leaders(tie).join() === '0,1');
+  check('בתיקו קודם מי שניצח יותר סבבים', M.standings(tie)[0].seat === 0);
+
+  // טורניר אמיתי מקצה לקצה, עם המנוע והיריב: הסך הוא סכום הסבבים
+  let real = M.create({ rounds: 3, players: 2 });
+  let sum = [0, 0];
+  let firsts = [];
+  while (!M.over(real)) {
+    const game = new Rummikub({ players: 2, seed: 4000 + M.played(real), first: M.firstOf(real) });
+    firsts.push(game.turn);
+    let turns = 0;
+    while (!game.finished && turns < 700) { AI.playTurn(game, 'normal'); turns++; }
+    const sc = game.finalScores();
+    sum = sum.map((v, i) => v + sc[i]);
+    real = M.record(real, sc, game.winner, game.seed);
+  }
+  check('שלושה סבבים אמיתיים: הסך הוא סכום הסבבים', real.totals.join() === sum.join());
+  check('הפתיחה התחלפה בין הסבבים', firsts.join() === '0,1,0');
+  check('בכל סבב הניקוד מתאפס בסכום (מה שהמפסיד מאבד המנצח מקבל)',
+    real.history.every((r) => r.winner < 0 || r.scores.reduce((a, b) => a + b, 0) === 0));
+}
+
+check('first במנוע: מושב 2 פותח', new Rummikub({ players: 3, seed: 5, first: 2 }).turn === 2);
+check('first מחוץ לטווח — מושב 0', new Rummikub({ players: 2, seed: 5, first: 7 }).turn === 0);
 
 console.log(`\n${passed} עברו, ${failed} נכשלו`);
 process.exit(failed ? 1 : 0);

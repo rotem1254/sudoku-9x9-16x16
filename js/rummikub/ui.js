@@ -22,6 +22,8 @@
   const PREFS_KEY = 'rummikub.v1.prefs';
   const SAVE_KEY = 'rummikub.v1.save';
   const STATS_KEY = 'rummikub.v1.stats';
+  const MATCH_KEY = 'rummikub.v1.match';
+  const Match = window.RummikubMatch;
 
   // מספיק זמן כדי לראות שהיריב "חושב" ואז לקרוא מה הוא עשה. קצר מדי
   // והמהלך פשוט קורה בלי שמבחינים בו — זו בדיוק הייתה התחושה שאין יריב
@@ -78,6 +80,11 @@
      */
     jokerLock: false,
     turnTimer: 0, // שניות; 0 = ללא
+    /*
+     * כמה סבבים בטורניר. 1 = משחק בודד, כמו קודם. בטורניר הניקוד מצטבר
+     * והפתיחה עוברת בסבב — כך משחקים ליד שולחן אמיתי
+     */
+    matchRounds: 1,
   };
 
   /* --------------------------------------------------------------------- */
@@ -87,6 +94,8 @@
   const state = {
     prefs: Object.assign({}, DEFAULT_PREFS, store.read(PREFS_KEY, {})),
     game: null,
+    /** הטורניר הנוכחי (match.js) — סבבים עם ניקוד מצטבר */
+    match: null,
     /** עותק עבודה של השולחן במהלך התור */
     workTable: [],
     /** עותק עבודה של המגש */
@@ -110,6 +119,10 @@
     statRack: $('#statRack'),
     statPlaced: $('#statPlaced'),
     statMeld: $('#statMeld'),
+    statMatchBox: $('#statMatchBox'),
+    statMatchLabel: $('#statMatchLabel'),
+    statMatch: $('#statMatch'),
+    optRounds: $('#optRounds'),
     footerInfo: $('#footerInfo'),
     toast: $('#toast'),
     overModal: $('#overModal'),
@@ -440,6 +453,11 @@
 
   const savePrefs = () => store.write(PREFS_KEY, state.prefs);
   const saveGame = () => { if (state.game) store.write(SAVE_KEY, state.game.serialize()); };
+  const saveMatch = () => { if (state.match) store.write(MATCH_KEY, state.match); };
+  /** טורניר של יותר מסבב אחד — רק אז יש מה להציג */
+  const inMatch = () => !!state.match && state.match.rounds > 1;
+  /** ניקוד עם סימן, כמו בטבלה: +45, −12, 0 */
+  const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
 
   /** האם השחקן האנושי (0) הוא בתור. */
   const myTurn = () => state.game && state.game.turn === 0 && !state.game.finished;
@@ -599,6 +617,14 @@
         badge.textContent = 'פתח';
         name.appendChild(badge);
       }
+      if (inMatch()) {
+        const total = document.createElement('span');
+        total.className = 'opp-total';
+        total.dir = 'ltr'; // "−63" ולא "63−" — מספר עם סימן בתוך שורה בעברית
+        total.textContent = signed(state.match.totals[p]);
+        total.setAttribute('aria-label', 'ניקוד בטורניר ' + state.match.totals[p]);
+        name.appendChild(total);
+      }
       main.appendChild(name);
 
       const move = document.createElement('span');
@@ -674,6 +700,14 @@
 
   function updateStatus() {
     const g = state.game;
+    el.statMatchBox.hidden = !inMatch();
+    if (inMatch()) {
+      const m = state.match;
+      el.statMatchLabel.textContent = 'סבב ' + Match.roundNo(m) + '/' + m.rounds;
+      el.statMatch.textContent = signed(m.totals[0]);
+    }
+    el.btnNew.textContent = g.finished && inMatch() && !Match.over(state.match)
+      ? 'לסבב הבא' : inMatch() ? 'טורניר חדש' : 'משחק חדש';
     el.statPool.textContent = String(g.poolCount());
     el.statRack.textContent = String(state.workRack.length);
     el.statPlaced.textContent = String(state.freshTiles.length);
@@ -1212,11 +1246,16 @@
   function beginTurn() {
     undoStack.length = 0;
     state.workTable = tidy(state.game.snapshotTable());
-    state.workRack = state.game.currentRack.slice();
+    /*
+     * המגש שעל המסך הוא תמיד שלי (מושב 0), לא של מי שתורו עכשיו. פעם זה
+     * היה currentRack — ורענון באמצע תור של יריב הציג לרגע את האבנים
+     * *שלו* במגש. בטורניר, שבו יריב פותח כל סבב שני, זה היה קורה כל הזמן
+     */
+    state.workRack = state.game.racks[0].slice();
     state.freshTiles = [];
     clearSelection();
     render();
-    startTimer();
+    if (myTurn()) startTimer();
   }
 
   function resetTurn() {
@@ -1416,32 +1455,81 @@
     const scores = g.finalScores();
     const iWon = g.winner === 0;
 
-    const stats = readStats();
-    stats.played += 1;
-    if (iWon) stats.won += 1;
-    if (scores[0] > (stats.best || 0)) stats.best = scores[0];
+    /* רישום בטורניר. כבר רשום (רענון ברגע הסיום) — לא סופרים שוב, גם לא בסטטיסטיקות */
+    const fresh = !Match.has(state.match, g.seed);
+    state.match = Match.record(state.match, scores, g.winner, g.seed);
+    saveMatch();
+    const m = state.match;
+    const matchDone = Match.over(m);
 
-    /*
-     * צבירה לצורך ממוצע, ורצף הניצחונות הנוכחי. בלי הצבירה "ממוצע" היה
-     * ניחוש, ובלי הרצף אין שום מדד שמתאפס — וזה מה שגורם למשחק הבא
-     * להיות מעניין
-     */
-    stats.totalScore = (stats.totalScore || 0) + scores[0];
-    stats.streak = iWon ? (stats.streak || 0) + 1 : 0;
-    if ((stats.streak || 0) > (stats.bestStreak || 0)) stats.bestStreak = stats.streak;
+    if (fresh) {
+      const stats = readStats();
+      stats.played += 1;
+      if (iWon) stats.won += 1;
+      if (scores[0] > (stats.best || 0)) stats.best = scores[0];
 
-    store.write(STATS_KEY, stats);
+      /*
+       * צבירה לצורך ממוצע, ורצף הניצחונות הנוכחי. בלי הצבירה "ממוצע" היה
+       * ניחוש, ובלי הרצף אין שום מדד שמתאפס — וזה מה שגורם למשחק הבא
+       * להיות מעניין
+       */
+      stats.totalScore = (stats.totalScore || 0) + scores[0];
+      stats.streak = iWon ? (stats.streak || 0) + 1 : 0;
+      if ((stats.streak || 0) > (stats.bestStreak || 0)) stats.bestStreak = stats.streak;
 
-    el.overTitle.textContent = iWon ? 'ניצחת!' : 'המשחק נגמר';
-    el.overSub.textContent = iWon
-      ? 'רוקנת את המגש'
-      : oppInfo(g.winner).name + ' ' + verbs(g.winner).finishedFirst;
+      if (m.rounds > 1 && matchDone) {
+        stats.matches = (stats.matches || 0) + 1;
+        const lead = Match.leaders(m);
+        if (lead.length === 1 && lead[0] === 0) stats.matchesWon = (stats.matchesWon || 0) + 1;
+      }
+      store.write(STATS_KEY, stats);
+    }
 
-    el.overStats.innerHTML = scores.map((sc, i) => `
-      <div class="win-stat${i === g.winner ? ' is-best' : ''}">
-        <span class="k">${i === 0 ? 'אתה' : oppInfo(i).name}${i === g.winner ? ' 🏆' : ''}</span>
-        <span class="v">${sc}</span>
-      </div>`).join('');
+    const who = (i) => (i === 0 ? 'אתה' : oppInfo(i).name);
+    const roundLine = iWon ? 'רוקנת את המגש' : oppInfo(g.winner).name + ' ' + verbs(g.winner).finishedFirst;
+
+    if (m.rounds <= 1) {
+      el.overTitle.textContent = iWon ? 'ניצחת!' : 'המשחק נגמר';
+      el.overSub.textContent = roundLine;
+      el.overStats.innerHTML = scores.map((sc, i) => `
+        <div class="win-stat${i === g.winner ? ' is-best' : ''}">
+          <span class="k">${who(i)}${i === g.winner ? ' 🏆' : ''}</span>
+          <span class="v">${sc}</span>
+        </div>`).join('');
+      el.btnOverNew.textContent = 'משחק חדש';
+    } else {
+      /*
+       * טבלת הטורניר: הסבב הזה ליד הסך, מסודר מהמוביל. בסוף הטורניר הכותרת
+       * היא הטורניר, לא הסבב — זה מה שבאמת נגמר
+       */
+      const lead = Match.leaders(m);
+      const order = Match.standings(m);
+      if (matchDone) {
+        const sole = lead.length === 1 ? lead[0] : -1;
+        el.overTitle.textContent = sole === 0 ? 'ניצחת בטורניר!'
+          : sole > 0 ? oppInfo(sole).name + (oppInfo(sole).f ? ' ניצחה' : ' ניצח') + ' בטורניר'
+            : 'תיקו בטורניר';
+        el.overSub.textContent = 'סבב אחרון: ' + roundLine;
+      } else {
+        el.overTitle.textContent = 'סבב ' + Match.played(m) + ' מתוך ' + m.rounds;
+        el.overSub.textContent = roundLine;
+      }
+      el.overStats.innerHTML = `
+        <div class="match-table" role="table" aria-label="טבלת הטורניר">
+          <div class="match-row match-head" role="row">
+            <span role="columnheader">שחקן</span>
+            <span role="columnheader">הסבב</span>
+            <span role="columnheader">סה״כ</span>
+          </div>
+          ${order.map((r) => `
+          <div class="match-row${lead.includes(r.seat) ? ' is-lead' : ''}" role="row">
+            <span role="cell">${who(r.seat)}${r.seat === g.winner ? ' 🏆' : ''}</span>
+            <span role="cell" class="num" dir="ltr">${signed(scores[r.seat])}</span>
+            <span role="cell" class="num total" dir="ltr">${signed(r.total)}</span>
+          </div>`).join('')}
+        </div>`;
+      el.btnOverNew.textContent = matchDone ? 'טורניר חדש' : 'לסבב הבא';
+    }
 
     render();
     setTimeout(() => openModal(el.overModal), 600);
@@ -1512,7 +1600,23 @@
   /* משחק חדש / טעינה                                                       */
   /* --------------------------------------------------------------------- */
 
+  /** טורניר חדש לפי ההגדרות, והסבב הראשון שלו */
   function newGame() {
+    state.match = Match.create({
+      rounds: Number(state.prefs.matchRounds) || 1,
+      players: Number(state.prefs.players) || 2,
+    });
+    saveMatch();
+    startRound(true);
+  }
+
+  /** הסבב הבא בטורניר, או טורניר חדש אם הוא נגמר */
+  function nextRound() {
+    if (!state.match || Match.over(state.match)) { newGame(); return; }
+    startRound(false);
+  }
+
+  function startRound(isNew) {
     closeModal(el.overModal);
     lastMove.length = 0;
     thinkingFor = -1;
@@ -1524,14 +1628,23 @@
     stopTimer();
     justPlayed = [];
     state.game = new Rummikub({
-      players: Number(state.prefs.players) || 2,
+      players: state.match.players,
       rules: { jokerLock: !!state.prefs.jokerLock },
+      first: Match.firstOf(state.match),
     });
     state.aiRunning = false;
     store.remove(SAVE_KEY + '.draft');
     beginTurn();
     saveGame();
-    toast('משחק חדש');
+    if (!inMatch()) toast('משחק חדש');
+    else if (isNew) toast('טורניר חדש — ' + state.match.rounds + ' סבבים');
+    else toast('סבב ' + Match.roundNo(state.match) + ' מתוך ' + state.match.rounds);
+    // בטורניר הפתיחה עוברת בסבב — אם זה לא אני, היריבים מתחילים
+    if (state.game.turn !== 0) {
+      stopTimer();
+      say(oppInfo(state.game.turn).name + ' ' + (oppInfo(state.game.turn).f ? 'פותחת' : 'פותח') + ' את הסבב');
+      runOpponents();
+    }
   }
 
   /** טיוטת התור נשמרת בנפרד, כדי שרענון באמצע תור לא יאבד סידור. */
@@ -1576,7 +1689,7 @@
   /* --------------------------------------------------------------------- */
 
   const readStats = () => store.read(STATS_KEY, {
-    played: 0, won: 0, best: 0, totalScore: 0, streak: 0, bestStreak: 0,
+    played: 0, won: 0, best: 0, totalScore: 0, streak: 0, bestStreak: 0, matches: 0, matchesWon: 0,
   });
 
   function renderStats() {
@@ -1585,13 +1698,17 @@
     const avg = s.played ? Math.round((s.totalScore || 0) / s.played) : 0;
 
     const rows = [
-      ['משחקים', String(s.played || 0)],
+      ['משחקים (סבבים)', String(s.played || 0)],
       ['ניצחונות', s.played ? s.won + ' (' + rate + '%)' : '0'],
       ['הניקוד הגבוה ביותר', String(s.best || 0)],
       ['ניקוד ממוצע', s.played ? String(avg) : '—'],
       ['רצף ניצחונות נוכחי', String(s.streak || 0)],
       ['הרצף הארוך ביותר', String(s.bestStreak || 0)],
     ];
+    if (s.matches) {
+      rows.push(['טורנירים שהושלמו', String(s.matches)]);
+      rows.push(['ניצחונות בטורנירים', s.matchesWon + ' (' + Math.round(((s.matchesWon || 0) / s.matches) * 100) + '%)']);
+    }
 
     el.statsTable.innerHTML = rows
       .map(([name, value]) =>
@@ -1628,6 +1745,7 @@
     el.optPlayers.value = String(state.prefs.players);
     el.optAiLevel.value = state.prefs.aiLevel;
     el.optTurnTimer.value = String(state.prefs.turnTimer);
+    el.optRounds.value = String(state.prefs.matchRounds || 1);
 
     /*
      * אומרים למשתמש מה באמת קורה במכשיר שלו. באייפון הרטט מגיע מטריק
@@ -1675,6 +1793,22 @@
       savePrefs();
       return;
     }
+    if (e.target === el.optRounds) {
+      state.prefs.matchRounds = Number(el.optRounds.value);
+      savePrefs();
+      /*
+       * אם עוד לא נגמר אף סבב, המשחק הנוכחי פשוט הופך לסבב הראשון של
+       * הטורניר החדש. אחרת — באמצע טורניר — השינוי חל מהטורניר הבא
+       */
+      if (state.match && !Match.played(state.match)) {
+        state.match = Match.create({ rounds: state.prefs.matchRounds, players: state.match.players });
+        saveMatch();
+        render();
+      } else {
+        toast('יחול מהטורניר הבא');
+      }
+      return;
+    }
     if (e.target === el.optPlayers) {
       state.prefs.players = Number(el.optPlayers.value);
       savePrefs();
@@ -1684,13 +1818,19 @@
   });
 
   el.btnNew.addEventListener('click', () => {
-    if (state.game && !state.game.finished && state.game.moves > 2) {
-      confirmAction('להתחיל משחק חדש? ההתקדמות תימחק.', newGame);
+    const m = state.match;
+    // סבב שנגמר באמצע טורניר: הכפתור הוא "לסבב הבא"
+    if (state.game && state.game.finished && inMatch() && !Match.over(m)) { nextRound(); return; }
+    const midMatch = inMatch() && Match.played(m) > 0 && !Match.over(m);
+    if (midMatch) {
+      confirmAction('לפרוש מהטורניר ולהתחיל טורניר חדש? הניקוד המצטבר יימחק.', newGame);
+    } else if (state.game && !state.game.finished && state.game.moves > 2) {
+      confirmAction(inMatch() ? 'להתחיל טורניר חדש? ההתקדמות תימחק.' : 'להתחיל משחק חדש? ההתקדמות תימחק.', newGame);
     } else {
       newGame();
     }
   });
-  el.btnOverNew.addEventListener('click', newGame);
+  el.btnOverNew.addEventListener('click', nextRound);
 
   el.btnConfirmOk.addEventListener('click', () => {
     const fn = state.confirmAction;
@@ -1729,7 +1869,27 @@
     const saved = store.read(SAVE_KEY, null);
     const g = saved ? Rummikub.deserialize(saved) : null;
 
-    if (g && !g.finished) {
+    /*
+     * הטורניר נשמר לחוד. אם הוא לא מתאים למשחק השמור (נשמר לפני שהיה
+     * טורניר, או שמספר השחקנים שונה) — המשחק השמור הוא סבב בודד
+     */
+    const m = store.read(MATCH_KEY, null);
+    state.match = Match.valid(m) && (!g || m.players === g.playerCount)
+      ? m
+      : Match.create({ rounds: 1, players: g ? g.playerCount : Number(state.prefs.players) || 2 });
+
+    if (g && g.finished && inMatch() && !Match.has(state.match, g.seed)) {
+      /* הסבב נגמר והדף נסגר לפני שנרשם — מציגים את הסוף עכשיו, והוא נרשם */
+      state.game = g;
+      state.workTable = tidy(g.snapshotTable());
+      state.workRack = g.racks[0].slice();
+      state.freshTiles = [];
+      loadLog();
+      endGame();
+    } else if (g && g.finished && inMatch() && !Match.over(state.match)) {
+      // הסבב נגמר ונרשם, וסגרו את הדף לפני הסבב הבא
+      nextRound();
+    } else if (g && !g.finished) {
       state.game = g;
       state.prefs.players = g.playerCount;
       // ההגדרה גוברת על מה שנשמר, אחרת שינוי חוק לא היה תופס במשחק פתוח
