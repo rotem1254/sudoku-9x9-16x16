@@ -256,76 +256,43 @@
   /* גאומטריה                                                               */
   /* --------------------------------------------------------------------- */
 
-  /*
-   * יחידה אחת: u = רוחב נקודה. מימין לשמאל (בלי שיקוף):
-   *   מסגרת .3 | 6 נקודות | בר 1 | 6 נקודות | מסגרת .3 | מגש 1 | מסגרת .3
-   * = 14.9 יחידות רוחב. גובה: מסגרת .62 + שדה 11.7 + מסגרת .62.
-   */
-  const G = { u: 24, W: 0, H: 0, x0: 0, trayX: 0, ft: 0, fb: 0, mid: 0, c: 0 };
-  const WU = 14.9, HU = 12.94;
+  /* החשבון עצמו — js/backgammon/geometry.js. כאן רק המדידה של המקום הפנוי */
+  const Geo = window.BackgammonGeometry;
+  const G = Geo.layout(24, false);
 
   /* אותו תנאי כמו ב-theme.css ו-backgammon.css */
   const LANDSCAPE = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
 
   function measure() {
-    let u;
+    let availW, availH;
     if (LANDSCAPE.matches) {
       // לרוחב: הלוח בטור משלו לכל הגובה, וכל השאר בעמודה שלצידו
       const app = el.stage.closest('.app');
       const cs = getComputedStyle(app);
       const side = parseFloat(cs.getPropertyValue('--bg-side')) || 240;
       const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const availW = inner - side - (parseFloat(cs.columnGap) || 18);
-      const availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      u = Math.min(availW / WU, availH / HU, 50);
+      availW = inner - side - (parseFloat(cs.columnGap) || 18);
+      availH = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     } else {
-      const availW = Math.min(el.stage.clientWidth || 360, 820);
+      availW = Math.min(el.stage.clientWidth || 360, 820);
       const top = el.board.getBoundingClientRect().top + window.scrollY;
       // מתחת ללוח: שחקן, מד, שורת מצב, כפתורים, רישום ופוטר
       const below = 232 + (state.prefs.meter ? 22 : 0);
-      const availH = window.innerHeight - top - below;
-      u = Math.min(availW / WU, Math.max(availH, 250) / HU, 50);
+      availH = window.innerHeight - top - below;
     }
-    u = Math.max(17, Math.floor(u * 4) / 4);
-    G.u = u;
-    G.W = Math.round(u * WU);
-    G.H = Math.round(u * HU);
-    const mirror = !!state.prefs.mirror;
-    G.x0 = (mirror ? 1.6 : 0.3) * u;
-    G.trayX = (mirror ? 0.3 : 13.6) * u;
-    G.ft = 0.62 * u;
-    G.fb = G.H - 0.62 * u;
-    G.mid = G.H / 2;
-    G.c = 0.96 * u;
-    G.ptH = 4.85 * u;
+    // אותו אובייקט G — שאר הקובץ מחזיק בו
+    Object.assign(G, Geo.layout(Geo.unit(LANDSCAPE.matches, availW, availH), !!state.prefs.mirror));
     el.board.style.width = G.W + 'px';
     el.board.style.height = G.H + 'px';
-    el.board.style.setProperty('--u', u + 'px');
+    el.board.style.setProperty('--u', G.u + 'px');
     el.stage.style.setProperty('--board-w', G.W + 'px');
   }
 
-  /** עמודה (0..11 משמאל לימין) ושורה של נקודה, לפי האינדקס של צד 0 */
-  function ptCol(i) {
-    const top = i >= 12;
-    if (!state.prefs.mirror) return { k: top ? i - 12 : 11 - i, top };
-    return { k: top ? 23 - i : i, top };
-  }
-  const colX = (k) => G.x0 + k * G.u + (k >= 6 ? G.u : 0);
-  const barX = () => G.x0 + 6 * G.u;
-
-  /** המקום בלוח (מפתח) של אינדקס מנקודת המבט של side */
-  function locOf(side, idx) {
-    if (idx === BG.BAR) return 'b' + side;
-    if (idx === BG.OFF) return 'f' + side;
-    return 'p' + (side === 0 ? idx : 23 - idx);
-  }
-  /** ההפך: מפתח של אזור מגע → אינדקס מנקודת המבט של side */
-  function idxOf(side, zone) {
-    if (zone === 'bar') return BG.BAR;
-    if (zone === 'off') return BG.OFF;
-    const i = parseInt(zone.slice(1), 10);
-    return side === 0 ? i : 23 - i;
-  }
+  const ptCol = (i) => Geo.ptCol(i, !!state.prefs.mirror);
+  const colX = (k) => Geo.colX(G, k);
+  const barX = () => Geo.barX(G);
+  const locOf = Geo.locOf;
+  const idxOf = Geo.idxOf;
 
   /* --------------------------------------------------------------------- */
   /* בניית הלוח                                                             */

@@ -111,6 +111,16 @@ test('רמי קוב: גרירה מהמגש לשולחן, בתוך המגש, וב
   await page.locator('[data-action="undo"]').click();
   await expect(page.locator('#table .tile')).toHaveCount(0);
   await expect(rack).toHaveCount(14);
+
+  // הקשה (בלי גרירה) עדיין בוחרת; הקשה על אבן אחרת במגש מעבירה את הבחירה
+  await rack.nth(0).click();
+  await expect(rack.nth(0)).toHaveClass(/is-selected/);
+  await rack.nth(0).click();
+  await expect(page.locator('#rack .is-selected'), 'הקשה שנייה מבטלת').toHaveCount(0);
+  await rack.nth(0).click();
+  await rack.nth(5).click();
+  await expect(page.locator('#rack .is-selected')).toHaveCount(1);
+  await expect(rack.nth(5)).toHaveClass(/is-selected/);
 });
 
 test('שש-בש: הלוח נבנה לפי הגודל, והאבנים בתוכו', async ({ page }) => {
