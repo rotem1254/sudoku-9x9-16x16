@@ -224,7 +224,9 @@
       b.className = 'mj-tile';
       b.dataset.id = String(t.id);
       b.dataset.z = String(t.z); // הבהרה לפי קומה — ב-CSS
-      b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces);
+      // השם בטקסט נסתר (מתעדכן ב-refresh) ולא ב-aria-label: הסמל המצויר
+      // הוא "טקסט נראה" שהיה חייב להופיע בתווית
+      b.innerHTML = Faces.svg(t.face, state.prefs.clearFaces) + '<span class="sr-only"></span>';
       place(t, b);
       state.els.set(t.id, b);
       frag.appendChild(b);
@@ -244,7 +246,7 @@
       node.classList.toggle('is-selected', id === state.selected);
       node.classList.toggle('is-hint', !!state.hint && state.hint.indexOf(id) >= 0);
       node.tabIndex = isFree ? 0 : -1;
-      node.setAttribute('aria-label', Faces.name(g.tiles[id].face) + (isFree ? '' : ', חסומה'));
+      node.lastChild.textContent = Faces.name(g.tiles[id].face) + (isFree ? '' : ', חסומה');
       node.setAttribute('aria-pressed', id === state.selected ? 'true' : 'false');
     });
     renderStatus();

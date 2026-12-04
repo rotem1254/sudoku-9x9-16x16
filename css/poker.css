@@ -45,7 +45,7 @@
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 78%, var(--text));
 }
 
 /* --------------------------------- שולחן -------------------------------- */
@@ -528,7 +528,8 @@
 .pk-fold {
   --act-edge: color-mix(in srgb, var(--error) 45%, var(--edge));
   background: var(--error-soft);
-  color: var(--error);
+  /* האדום הטהור על הרקע הוורוד — 3.1:1 בלבד; מוכהה לכיוון הטקסט */
+  color: color-mix(in srgb, var(--error) 72%, var(--text));
   border-color: color-mix(in srgb, var(--error) 22%, transparent);
 }
 .pk-call { background: var(--surface); color: var(--text); border-color: var(--line); }

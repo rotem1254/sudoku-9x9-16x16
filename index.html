@@ -32,8 +32,8 @@
   <link rel="icon" href="icon.svg?v=eb3fe95c" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=33891005">
   <link rel="manifest" href="manifest.webmanifest?v=13a3ee58">
-  <link rel="stylesheet" href="css/theme.css?v=e00fcd10">
-  <link rel="stylesheet" href="css/hub.css?v=b523d5b4">
+  <link rel="stylesheet" href="css/theme.css?v=d26fcffe">
+  <link rel="stylesheet" href="css/hub.css?v=43ea62db">
 </head>
 <body>
 
@@ -57,6 +57,8 @@
       </button>
     </div>
   </header>
+
+  <main class="hub-main" id="main" tabindex="-1">
 
   <section class="hub-hero">
     <p class="hub-kicker">13 משחקים · עובד גם בלי אינטרנט</p>
@@ -90,7 +92,7 @@
 
   <h2 class="hub-section"><span>כל המשחקים</span></h2>
 
-  <nav class="hub-grid" id="main" tabindex="-1">
+  <nav class="hub-grid" aria-label="כל המשחקים">
 
     <!-- ==================== סודוקו ==================== -->
     <a class="game-card is-featured" style="--i:0" href="sudoku.html">
@@ -351,6 +353,8 @@
 
 
   </nav>
+
+  </main>
 
   <footer class="footer hub-footer">
     <span>נבנה כאתר סטטי — עובד גם בלי חיבור לאינטרנט אחרי הטעינה הראשונה.</span>
@@ -647,7 +651,7 @@
 
     var status = document.getElementById('dailyStatus');
     if (entry) {
-      status.textContent = '✓ ' + fmt(entry.t);
+      status.innerHTML = '<span aria-hidden="true">✓</span><span class="sr-only">נפתר,</span> ' + fmt(entry.t);
       card.classList.add('is-done');
     } else if (started) {
       status.textContent = 'ממשיכים';
@@ -658,12 +662,9 @@
     if (streak) {
       var s = document.createElement('span');
       s.className = 'daily-card-streak';
-      s.textContent = '🔥 ' + streak;
-      s.setAttribute('aria-label', 'רצף של ' + streak + ' ימים');
+      s.innerHTML = '<span aria-hidden="true">🔥 ' + streak + '</span><span class="sr-only">רצף של ' + streak + ' ימים</span>';
       status.after(s);
     }
-    card.setAttribute('aria-label', 'האתגר היומי, ' + D.dayName(today) + ' — ' + document.getElementById('dailySub').textContent +
-      ' — ' + (entry ? 'נפתר' : started ? 'בתהליך' : 'עוד לא נפתר'));
   })();
 
   applyTheme();

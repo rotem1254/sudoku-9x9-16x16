@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = 'da264c2c';
+const VERSION = '075aa7e6';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -46,15 +46,15 @@ const PRECACHE = [
   'css/bubbles.css?v=02fd01c0',
   'css/cards.css?v=b851b26c',
   'css/chess.css?v=77113ccc',
-  'css/hub.css?v=b523d5b4',
+  'css/hub.css?v=43ea62db',
   'css/mahjong.css?v=1fdc6230',
-  'css/poker.css?v=e180a74c',
-  'css/rummikub.css?v=e664588b',
+  'css/poker.css?v=04e3989e',
+  'css/rummikub.css?v=5c13d684',
   'css/snake.css?v=a97fd242',
   'css/solitaire.css?v=b7888636',
-  'css/sudoku.css?v=ec08d35c',
+  'css/sudoku.css?v=475e83e2',
   'css/tetris.css?v=c5f994f5',
-  'css/theme.css?v=e00fcd10',
+  'css/theme.css?v=d26fcffe',
   'fonts/rubik-hebrew.woff2?v=197b6dbe',
   'fonts/rubik-latin.woff2?v=691cd1d9',
   'icon.svg?v=eb3fe95c',
@@ -63,6 +63,7 @@ const PRECACHE = [
   'icons/icon-512.png?v=51f0a16d',
   'js/2048/engine.js?v=941fe738',
   'js/2048/ui.js?v=8759ba08',
+  'js/a11y-grid.js?v=f4d99d8c',
   'js/announce.js?v=b637ed5a',
   'js/backgammon/ai.js?v=175a186e',
   'js/backgammon/engine.js?v=7beee2ea',
@@ -81,7 +82,7 @@ const PRECACHE = [
   'js/chess/ai.js?v=21a350b3',
   'js/chess/engine.js?v=c262cc20',
   'js/chess/pieces.js?v=df0c40b3',
-  'js/chess/ui.js?v=9e483bc5',
+  'js/chess/ui.js?v=4f118d35',
   'js/core.js?v=8d654526',
   'js/daily.js?v=4a8dd14d',
   'js/game.js?v=ca37d4be',
@@ -89,7 +90,7 @@ const PRECACHE = [
   'js/howto.js?v=1ebd845d',
   'js/mahjong/engine.js?v=4cdc70a1',
   'js/mahjong/faces.js?v=de8a2f34',
-  'js/mahjong/ui.js?v=07580406',
+  'js/mahjong/ui.js?v=eff56119',
   'js/modal.js?v=66375e94',
   'js/playing-cards.js?v=4161f8e5',
   'js/poker/ai.js?v=806a8418',
@@ -101,7 +102,7 @@ const PRECACHE = [
   'js/snake/engine.js?v=466a4e16',
   'js/snake/ui.js?v=b5262de4',
   'js/solitaire/engine.js?v=028d9eef',
-  'js/solitaire/ui.js?v=f9ae1aca',
+  'js/solitaire/ui.js?v=5f9e4d73',
   'js/sound.js?v=9f3fcaa6',
   'js/storage.js?v=38272ed6',
   'js/sw-register.js?v=f554990f',
@@ -109,7 +110,7 @@ const PRECACHE = [
   'js/tetris/engine.js?v=c1343ef4',
   'js/tetris/ui.js?v=c1f92a5f',
   'js/ui-math.js?v=28bacf43',
-  'js/ui.js?v=9413287f',
+  'js/ui.js?v=335b1ad7',
   'manifest.webmanifest?v=13a3ee58',
 ];
 

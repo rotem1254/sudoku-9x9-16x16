@@ -55,7 +55,8 @@
   --surface-3: #e6e9f3;
   --text: #12141c;
   --text-2: #4c5265;
-  --muted: #6c7287;
+  /* כהה מספיק לניגודיות 4.5:1 גם על --surface-2 (תגיות, משטחים משניים) */
+  --muted: #636a7e;
   --line: #e2e5ef;
   --line-strong: #b4bacb;
   /* "שפה" תחתונה של כפתורים ומשטחים מישושיים */
@@ -117,7 +118,7 @@
   --surface-3: #252b3f;
   --text: #eceef6;
   --text-2: #a4aabd;
-  --muted: #7d8399;
+  --muted: #8d93a8;
   --line: #262c40;
   --line-strong: #4c5571;
   --edge: #0b0d16;
@@ -207,6 +208,13 @@ svg {
   min-height: 100%;
   min-height: 100dvh;
 }
+
+/*
+ * לחיצה כפולה לא מגדילה את הדף (נגיעות מהירות בלוח הן חלק מהמשחק), אבל
+ * צביטה כן — הזום נשאר זמין למי שצריך להגדיל. לוחות עם גרירה מגדירים
+ * touch-action: none משלהם.
+ */
+html { touch-action: manipulation; }
 
 /*
  * מגע במובייל: מבטלים את תפריט ההקשר של לחיצה ארוכה ואת בחירת הטקסט.
@@ -820,6 +828,10 @@ a.logo:hover .logo-mark, a.logo:focus-visible .logo-mark { transform: rotate(0) 
  * מוציאים את האלמנט מעץ הנגישות, וזו בדיוק הסיבה שהטוסטים לא הוכרזו
  * באמינות: הם היו hidden כשלא היה מה להציג
  */
+/* שורות של לוח משחק (js/a11y-grid.js): קיימות בעץ הנגישות, שקופות לפריסה —
+   התאים שבתוכן נשארים פריטים ישירים של רשת ה-CSS של הלוח */
+.a11y-row { display: contents; }
+
 .sr-only {
   position: absolute;
   width: 1px;

@@ -96,6 +96,7 @@
     tools: $('#tools'),
     notesBadge: $('#notesBadge'),
     hintBadge: $('#hintBadge'),
+    hintLeft: $('#hintLeft'),
     numpad: $('#numpad'),
     footerInfo: $('#footerInfo'),
     loading: $('#loading'),
@@ -220,47 +221,69 @@
     el.board.setAttribute('aria-rowcount', spec.N);
     el.board.setAttribute('aria-colcount', spec.N);
 
-    const frag = document.createDocumentFragment();
-    // cellEls ממופה לפי אינדקס הלוח, לא לפי סדר ה-DOM —
-    // ב-DOM התאים מקובצים בתוך תיבות, אבל שאר הקוד עובד באינדקסים
-    const cells = new Array(spec.cells);
+    // רשת אחת של תאים, עם מסלול צר בין תיבה לתיבה: הקו הדק הוא ה-gap,
+    // והקו העבה הוא gap + המסלול הצר + gap. כל הקווים נופלים על פיקסל שלם
+    const tracks = (boxes, per) => {
+      const t = [];
+      for (let b = 0; b < boxes; b++) {
+        if (b) t.push('var(--box-spacer)');
+        t.push('repeat(' + per + ', minmax(0, 1fr))');
+      }
+      return t.join(' ');
+    };
+    const boxCols = spec.N / spec.boxW;
+    const boxRows = spec.N / spec.boxH;
+    el.board.style.gridTemplateColumns = tracks(boxCols, spec.boxW);
+    el.board.style.gridTemplateRows = tracks(boxRows, spec.boxH);
+    // מיקום ברשת: עמודה c נמצאת אחרי floor(c / boxW) מסלולים צרים
+    const colLine = (c) => c + 1 + Math.floor(c / spec.boxW);
+    const rowLine = (r) => r + 1 + Math.floor(r / spec.boxH);
 
+    const frag = document.createDocumentFragment();
+
+    // רקעי התיבות — קישוט בלבד: הצבע שלהם הוא מה שנראה בקווים הדקים
     for (let b = 0; b < spec.N; b++) {
       const box = document.createElement('div');
       box.className = 'box';
-
-      // יחידת התיבה כבר בנויה בסדר שורה-אחר-שורה בתוך התיבה,
-      // כלומר בדיוק הסדר שרשת ה-CSS מצפה לו
-      const unit = spec.units[2 * spec.N + b];
-
-      for (let k = 0; k < unit.length; k++) {
-        const i = unit[k];
-
-        const cell = document.createElement('div');
-        // תאי האלכסונים צבועים ברקע משלהם — כך רואים מיד איפה החוק חל
-        cell.className = 'cell' + (spec.onD1[i] || spec.onD2[i] ? ' is-diag' : '');
-        cell.dataset.i = i;
-        cell.setAttribute('role', 'gridcell');
-
-        const value = document.createElement('span');
-        value.className = 'cell-value';
-        cell.appendChild(value);
-
-        const notes = document.createElement('div');
-        notes.className = 'cell-notes';
-        notes.hidden = true;
-        cell.appendChild(notes);
-
-        box.appendChild(cell);
-        cells[i] = cell;
-      }
-
+      box.setAttribute('aria-hidden', 'true');
+      const br = Math.floor(b / boxCols) * spec.boxH;
+      const bc = (b % boxCols) * spec.boxW;
+      box.style.gridArea = rowLine(br) + ' / ' + colLine(bc) + ' / span ' + spec.boxH + ' / span ' + spec.boxW;
       frag.appendChild(box);
+    }
+
+    // cellEls ממופה לפי אינדקס הלוח (שורה אחר שורה) — גם סדר ה-DOM
+    const cells = new Array(spec.cells);
+    for (let i = 0; i < spec.cells; i++) {
+      const cell = document.createElement('div');
+      // תאי האלכסונים צבועים ברקע משלהם — כך רואים מיד איפה החוק חל
+      cell.className = 'cell' + (spec.onD1[i] || spec.onD2[i] ? ' is-diag' : '');
+      cell.dataset.i = i;
+      cell.setAttribute('role', 'gridcell');
+      cell.setAttribute('aria-selected', 'false');
+      cell.tabIndex = -1;
+      cell.style.gridArea = rowLine(spec.rowOf[i]) + ' / ' + colLine(spec.colOf[i]);
+
+      const value = document.createElement('span');
+      value.className = 'cell-value';
+      cell.appendChild(value);
+
+      const notes = document.createElement('div');
+      notes.className = 'cell-notes';
+      notes.hidden = true;
+      cell.appendChild(notes);
+
+      cells[i] = cell;
     }
 
     el.board.textContent = '';
     el.board.appendChild(frag);
     state.cellEls = cells;
+
+    // שורות אמיתיות לקורא המסך, ופוקוס נודד: Tab אחד נכנס ללוח, והחצים
+    // זזים בתוכו. ראו js/a11y-grid.js
+    window.A11yGrid.rows(el.board, cells, spec.N);
+    window.A11yGrid.rove(cells, 0);
   }
 
   /** מעדכן תא בודד: ערך, פתקים ומחלקות מצב. */
@@ -385,10 +408,12 @@
       b.type = 'button';
       b.className = 'num';
       b.dataset.value = v;
-      b.setAttribute('aria-label', 'הזן ' + Core.labelFor(v));
+      // השם בא מהתוכן: המספר הנראה (כך גם שליטה קולית מוצאת אותו: "לחץ 5"),
+      // ואחריו "נותרו 4" בטקסט נסתר. המונה הנראה עצמו מוסתר מקורא המסך
       b.innerHTML =
         `<span class="num-label">${Core.labelFor(v)}</span>` +
-        `<span class="num-count"></span>`;
+        `<span class="num-count" aria-hidden="true"></span>` +
+        `<span class="sr-only"></span>`;
       el.numpad.appendChild(b);
       state.numEls.push(b);
     }
@@ -403,7 +428,8 @@
       const btn = state.numEls[v - 1];
       const used = g.countOfValue(v);
       const left = N - used;
-      btn.lastChild.textContent = left > 0 ? left : '✓';
+      btn.children[1].textContent = left > 0 ? left : '✓';
+      btn.children[2].textContent = left > 0 ? ', נותרו ' + left : ', הושלם';
       btn.style.setProperty('--p', Math.min(1, used / N).toFixed(3));
       btn.classList.toggle('is-done', left <= 0);
       btn.classList.toggle('is-notes', state.notesMode);
@@ -425,6 +451,8 @@
     el.statRemaining.textContent = g.remainingCells();
 
     el.hintBadge.textContent = g.hintsLeft;
+    // התג מוסתר מקורא המסך — המספר נכנס לשם הכפתור, אחרי המילה הנראית
+    el.hintLeft.textContent = ', נותרו ' + g.hintsLeft;
     el.hintBadge.classList.toggle('is-empty', g.hintsLeft === 0);
 
     const undoBtn = el.tools.querySelector('[data-action="undo"]');
@@ -718,11 +746,32 @@
   /* בחירת תא והזנת ערכים                                                   */
   /* --------------------------------------------------------------------- */
 
-  function selectCell(i) {
-    if (state.selected === i) return;
-    state.selected = i;
-    updateHighlights();
+  /**
+   * בוחר תא. הבחירה היא גם הפוקוס: התא הנבחר הוא היחיד ברצף ה-Tab ומסומן
+   * aria-selected — כך קורא מסך מקריא "שורה 3, עמודה 4, ריק" בכל תזוזה.
+   * הפוקוס עצמו עובר רק אם הוא כבר בלוח, כדי שבחירה מלחיצה על כפתור
+   * (רמז, למשל) לא תקפיץ אותו מהכפתור.
+   */
+  function selectCell(i, opts) {
+    const prev = state.selected;
+    if (prev !== i) {
+      state.selected = i;
+      if (state.cellEls[prev]) state.cellEls[prev].setAttribute('aria-selected', 'false');
+      if (state.cellEls[i]) state.cellEls[i].setAttribute('aria-selected', 'true');
+      window.A11yGrid.rove(state.cellEls, i);
+      updateHighlights();
+    }
+    const focusIn = el.board.contains(document.activeElement);
+    if ((focusIn || (opts && opts.focus)) && document.activeElement !== state.cellEls[i]) {
+      window.A11yGrid.focus(state.cellEls[i]);
+    }
   }
+
+  // Tab שנכנס ללוח מגיע לתא שבפוקוס הנודד — והוא נבחר
+  el.board.addEventListener('focusin', (e) => {
+    const cell = e.target.closest && e.target.closest('.cell');
+    if (cell && Number(cell.dataset.i) !== state.selected) selectCell(Number(cell.dataset.i));
+  });
 
   el.board.addEventListener('click', (e) => {
     // לחיצה שנוצרה בסוף גרירה/pinch — לא נחשבת בחירה
@@ -1204,8 +1253,7 @@
       el.dailyMeta.textContent = `${diff} · אותו לוח לכל השחקנים`;
     }
     el.dailyStreak.hidden = !streak;
-    el.dailyStreak.textContent = `🔥 ${streak}`;
-    el.dailyStreak.setAttribute('aria-label', `רצף של ${streak} ימים`);
+    el.dailyStreak.innerHTML = `<span aria-hidden="true">🔥 ${streak}</span><span class="sr-only">רצף של ${streak} ימים</span>`;
     el.btnDailyShare.hidden = !entry;
   }
 
@@ -1498,23 +1546,14 @@
     const N = g.spec.N;
     const spec = g.spec;
 
-    // ניווט בחצים
-    const moves = {
-      ArrowUp: -N,
-      ArrowDown: N,
-      ArrowLeft: -1,
-      ArrowRight: 1,
-    };
-    if (moves[e.key] !== undefined) {
+    // ניווט בחצים (ו-Home/End כשהפוקוס בלוח — שם הם לא גוללים את הדף)
+    const inBoard = el.board.contains(document.activeElement);
+    if (e.key.startsWith('Arrow') || (inBoard && (e.key === 'Home' || e.key === 'End'))) {
+      const from = state.selected < 0 ? 0 : state.selected;
+      const to = state.selected < 0 ? 0 : window.A11yGrid.target(e.key, from, N, spec.cells, e.ctrlKey || e.metaKey);
+      if (to < 0) return;
       e.preventDefault();
-      let i = state.selected < 0 ? 0 : state.selected;
-      const r = spec.rowOf[i];
-      const c = spec.colOf[i];
-      if (e.key === 'ArrowLeft' && c === 0) return;
-      if (e.key === 'ArrowRight' && c === N - 1) return;
-      if (e.key === 'ArrowUp' && r === 0) return;
-      if (e.key === 'ArrowDown' && r === N - 1) return;
-      selectCell(state.selected < 0 ? 0 : i + moves[e.key]);
+      selectCell(to);
       return;
     }
 

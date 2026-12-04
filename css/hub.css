@@ -68,6 +68,9 @@
  * מתחת. שתי עמודות כבר בטלפון — 13 משחקים ברשימה אחת היו גלילה ארוכה
  * מדי, ובאריח העין מוצאת את המשחק לפי הצבע והאיור עוד לפני הקריאה.
  */
+/* התוכן הראשי של המרכז: אותו מרווח כמו בין חלקי .app שהוא יושב בתוכו */
+.hub-main { display: flex; flex-direction: column; gap: var(--gap); outline: none; }
+
 .hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

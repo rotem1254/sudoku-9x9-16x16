@@ -259,7 +259,9 @@
   font-size: 1rem; font-weight: 800;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  color: var(--opp-color);
+  /* צבע השחקן, מוכהה מעט לכיוון הטקסט — הצבע הטהור (אדום, צהוב) לא עומד
+     בניגודיות 4.5:1 על הרקע הבהיר */
+  color: color-mix(in srgb, var(--opp-color) 72%, var(--text));
 }
 .opp-count small { font-size: .58rem; font-weight: 600; color: var(--muted); }
 

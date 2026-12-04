@@ -231,6 +231,8 @@
     const d = document.createElement('div');
     d.className = 'card' + (faceUp ? (Cards.cardIsRed(card) ? ' is-red' : ' is-black') : ' is-down');
     d.dataset.card = String(card);
+    // תמונה עם שם: aria-label על div בלי תפקיד אסור, וקוראי מסך מתעלמים ממנו
+    d.setAttribute('role', 'img');
 
     if (faceUp) {
       const corner = document.createElement('span');

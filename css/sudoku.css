@@ -59,9 +59,10 @@
 }
 .tab:active { transform: scale(.96); }
 .tab-title { font-weight: 800; font-size: 1.06rem; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
-.tab-sub { font-size: .66rem; font-weight: 500; opacity: .75; }
+/* צבע ולא שקיפות: שקיפות של .75 הורידה את הניגודיות אל מתחת ל-4.5:1 */
+.tab-sub { font-size: .66rem; font-weight: 500; color: var(--muted); }
 .tab.is-active { color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .18); }
-.tab.is-active .tab-sub { opacity: .88; }
+.tab.is-active .tab-sub { color: inherit; opacity: .88; }
 
 /* מחוון נע מתחת לטאב הפעיל */
 .tab-indicator {
@@ -218,26 +219,30 @@
 .board-stage.is-animating { transition: transform .22s var(--ease); }
 
 /*
- * מבנה הלוח: רשת של תיבות, וכל תיבה היא רשת של תאים.
+ * מבנה הלוח: רשת אחת של כל התאים (js/ui.js בונה את המסלולים).
  *
  * הקווים כאן אינם מצוירים — הם *המרווחים* עצמם, שדרכם נראה הרקע:
- *   - ה-gap של .board (עבה)  => הקו שבין התיבות
- *   - ה-gap של .box   (דק)   => הקו שבין תאים באותה תיבה
+ *   - ה-gap של הרשת (דק) => הקו שבין תאים באותה תיבה. מתחתיו יושב .box,
+ *     רקע דקורטיבי בצבע הקו הדק שמכסה תיבה שלמה
+ *   - בין תיבה לתיבה יש מסלול צר נוסף (--box-spacer). שם אין .box, ונראה
+ *     הרקע של הלוח עצמו: gap + מסלול + gap = הקו העבה (--box-gap)
  *
- * זו הסיבה שעברנו מ-box-shadow על התאים למבנה מקונן: צל בעובי 1.5-2px
- * על תא ברוחב שבור (40.5px) נופל על גבול תת-פיקסלי ומטושטש עד להיעלמות.
- * מרווח ברשת תמיד נופל על פיקסל שלם, ולכן הקו חד וזהה בכל הלוח.
+ * זו הסיבה שאין box-shadow על התאים: צל בעובי 1.5-2px על תא ברוחב שבור
+ * (40.5px) נופל על גבול תת-פיקסלי ומטושטש עד להיעלמות. מרווח ברשת תמיד
+ * נופל על פיקסל שלם, ולכן הקו חד וזהה בכל הלוח.
+ *
+ * התאים יושבים בשורות (role="row", display: contents) בשביל קוראי מסך —
+ * ולא בתוך התיבות, כי טבלה צריכה שורות.
  */
 .board {
   --box-gap: 3px;
   --cell-gap: 1px;
+  --box-spacer: calc(var(--box-gap) - 2 * var(--cell-gap));
 
   display: grid;
-  grid-template-columns: repeat(var(--boxes-per-row), 1fr);
-  grid-template-rows: repeat(var(--boxes-per-col), 1fr);
   width: 100%;
   height: 100%;
-  gap: var(--box-gap);
+  gap: var(--cell-gap);
   /* הרקע נראה גם דרך ה-gap וגם דרך ה-padding => קווי תיבות + מסגרת */
   background: var(--grid-box);
   padding: var(--box-gap);
@@ -246,11 +251,9 @@
 }
 
 .box {
-  display: grid;
-  grid-template-columns: repeat(var(--box-w), 1fr);
-  grid-template-rows: repeat(var(--box-h), 1fr);
-  gap: var(--cell-gap);
+  /* מכסה גם את ה-gap שבין התאים, כדי שהקו הדק יקבל את הצבע שלו */
   background: var(--grid-line);
+  pointer-events: none;
 }
 
 /* ב-16x16 התאים קטנים בחצי — קו עבה מדי היה בולע אותם */
@@ -646,7 +649,9 @@
 @media (max-height: 720px) {
   .app { --gap: 5px; }
   .tool { min-height: 42px; gap: 0; }
-  .tool span:not(.tool-badge) { display: none; }
+  /* התווית מוסתרת מהעין בלבד — היא עדיין שם הכפתור לקורא מסך */
+  .tool { position: relative; }
+  .tool span:not(.tool-badge) { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .tool svg { width: 21px; height: 21px; }
   .num { min-height: 42px; font-size: 1.25rem; padding-bottom: 5px; }
   .num::before, .num::after { bottom: 4px; height: 2px; }
@@ -736,7 +741,7 @@
 
   .tools { gap: 5px; }
   .tools .tool { min-height: 36px; gap: 0; }
-  .tools .tool span:not(.tool-badge) { display: none; }
+  .tools .tool span:not(.tool-badge) { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .tools .tool svg { width: 19px; height: 19px; }
 }
 
@@ -754,5 +759,7 @@
 /* מסך רוחבי רחב (טלפונים גדולים): מספיק מקום לתוויות הכלים */
 @media (orientation: landscape) and (max-height: 560px) and (min-height: 420px) {
   .tools .tool { min-height: 44px; gap: 2px; }
-  .tools .tool span:not(.tool-badge) { display: block; font-size: .6rem; }
+  .tools .tool span:not(.tool-badge):not(.sr-only) {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: .6rem;
+  }
 }
