@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = '03203b01';
+const VERSION = 'e9afb8c1';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -100,9 +100,10 @@ const PRECACHE = [
   'js/poker/ai.js?v=806a8418',
   'js/poker/engine.js?v=7f031ddc',
   'js/poker/ui.js?v=45ceb7bb',
-  'js/rummikub/ai.js?v=142cd4fb',
+  'js/rummikub/ai.js?v=933c24cf',
   'js/rummikub/drag.js?v=de18254c',
   'js/rummikub/engine.js?v=7ef412bd',
+  'js/rummikub/solver.js?v=700c5dc7',
   'js/rummikub/ui.js?v=75006d5c',
   'js/snake/engine.js?v=466a4e16',
   'js/snake/ui.js?v=3b693f11',

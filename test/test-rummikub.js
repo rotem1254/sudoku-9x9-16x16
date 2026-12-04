@@ -7,6 +7,7 @@
 
 const path = require('path');
 require(path.join(__dirname, '..', 'js', 'rummikub', 'engine.js'));
+require(path.join(__dirname, '..', 'js', 'rummikub', 'solver.js'));
 require(path.join(__dirname, '..', 'js', 'rummikub', 'ai.js'));
 
 const Rummikub = globalThis.Rummikub;
@@ -726,13 +727,21 @@ function duel(levelA, levelB, games, seed0) {
 }
 
 /*
- * קשה מול בינוני, בכנות: מדדתי 200 משחקים וקיבלתי 103:97 בניצחונות.
- * זה רעש. גם יתרון הניקוד התהפך בין מדגמים קטנים. השונות ברמי קוב
- * גבוהה מדי מכדי לנעול בדיקה על תוצאת משחקים.
- *
- * לכן הבדיקה נועלת את מה שנכון *מהבנייה* ולא מהסטטיסטיקה: מאותה עמדה
- * בדיוק, קשה לעולם לא מניח פחות אבנים מבינוני, ולפעמים יותר. זו
- * ההבטחה האמיתית של הסידור מחדש
+ * קשה מול בינוני. פעם זה היה רעש (103:97 על 200 משחקים): הסידור מחדש
+ * רץ בתקציב צמתים ונעצר באמצע בדיוק כשהשולחן מלא. מאז שהוא עבר לפותר
+ * המדויק (solver.js) הפער עצום — 99.5% על 600 משחקים בזירה
+ * (tools/rummikub-arena.js). כאן מדגם קטן, עם סף שמרני
+ */
+{
+  const games = 30;
+  const r = duel('hard', 'normal', games, 1300);
+  console.log(`    (קשה ${r.winsA}/${games} מול בינוני · ניקוד ${r.scoreA} מול ${r.scoreB} · תור איטי ${r.worstMs.toFixed(0)}ms)`);
+  check('קשה מנצח את בינוני ברוב מוחלט', r.winsA > games * 0.8);
+}
+
+/*
+ * ובנוסף, מה שנכון *מהבנייה*: מאותה עמדה בדיוק, קשה לעולם לא מניח פחות
+ * אבנים מבינוני, ולפעמים יותר
  */
 {
   let sameOrBetter = true;
@@ -815,6 +824,106 @@ function duel(levelA, levelB, games, seed0) {
 }
 
 /* --------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------- */
+
+section('חלוקה לצירופים — עותקים כפולים וג\'וקרים');
+
+// שני אדומים 5: 3-4-5 ו-5-6-7 צריכים כל אחד עותק אחר של אותה אבן
+{
+  const rack = [t(1, 3), t(1, 4), t(1, 5, 0), t(1, 5, 1), t(1, 6), t(1, 7)];
+  const pk = AI.bestPacking(rack);
+  check('שני עותקים של אותה אבן נכנסים לשני צירופים', pk.used === 6 && pk.sets.length === 2);
+}
+
+// שני ג'וקרים, שני צירופים, ג'וקר אחד בכל אחד
+{
+  const rack = [t(0, 2), t(0, 3), J, t(2, 9), t(2, 10), J];
+  const pk = AI.bestPacking(rack);
+  check("שני ג'וקרים משמשים שני צירופים נפרדים", pk.used === 6 && pk.sets.length === 2);
+}
+
+/* --------------------------------------------------------------------- */
+
+section('הפותר המדויק (solver.js)');
+
+const S = globalThis.RummikubSolver;
+
+/** הפתרון חוקי: כל צירוף חוקי, כל אבני השולחן נשארו, והיד מתחלקת נכון */
+const solutionOk = (r, flat, hand) => r
+  && r.sets.every(T.isValidSet)
+  && T.sameMultiset([].concat(...r.sets), flat.concat(r.placed))
+  && T.sameMultiset(hand, r.rack.concat(r.placed));
+
+// פירוק סדרה כדי לבנות קבוצה: אדום 1-7 על השולחן, ביד כחול 4 ושחור 4
+{
+  const flat = [1, 2, 3, 4, 5, 6, 7].map((n) => t(1, n));
+  const hand = [t(2, 4), t(0, 4)];
+  const r = S.solve(flat, hand);
+  check('מפרק סדרה לשלוש ובונה קבוצה של 4', solutionOk(r, flat, hand) && r.placed.length === 2);
+}
+
+// גם עם ג'וקר על השולחן
+{
+  const flat = [t(3, 9), t(3, 10), J];
+  const hand = [t(3, 12), t(3, 13)];
+  const r = S.solve(flat, hand);
+  check("ממשיך סדרה עם ג'וקר עד הסוף", solutionOk(r, flat, hand) && r.placed.length === 2);
+}
+
+check('שולחן שאי אפשר לסדר מחזיר null', S.solve([t(0, 1), t(1, 5)], []) === null);
+
+{
+  const r = S.solve([], [t(0, 1), t(1, 5)]);
+  check('אין מהלך — היד נשארת כמו שהיא', r && r.placed.length === 0 && r.rack.length === 2);
+}
+
+// מול חיפוש ממצה על מקרים קטנים: תמיד חוקי, ואף פעם לא פחות
+{
+  const rng = T.mulberry32(2024);
+  let invalid = 0;
+  let worse = 0;
+  let n = 0;
+  for (let it = 0; it < 150; it++) {
+    const deck = T.fullDeck();
+    T.shuffle(deck, rng);
+    const table = [];
+    const want = 1 + Math.floor(rng() * 3);
+    for (let tries = 0; tries < 400 && table.length < want; tries++) {
+      const size = 3 + Math.floor(rng() * 3);
+      const pick = deck.slice(0, size);
+      if (T.isValidSet(pick)) { table.push(pick); deck.splice(0, size); } else T.shuffle(deck, rng);
+    }
+    const hand = deck.slice(0, 3 + Math.floor(rng() * 5));
+    const flat = [].concat(...table);
+    const r = S.solve(flat, hand);
+    n++;
+    if (!solutionOk(r, flat, hand)) { invalid++; continue; }
+    const all = flat.concat(hand);
+    const b = AI.bestPacking(all, { mustUse: all.map((_, i) => i < flat.length) });
+    if (r.placed.length < b.used - flat.length) worse++;
+  }
+  check(`${n} מקרים אקראיים: כל הפתרונות חוקיים`, invalid === 0);
+  check('הפותר אף פעם לא מניח פחות מהחיפוש הממצה', worse === 0);
+}
+
+// מהירות: שולחן מלא מסוף משחק אמיתי
+{
+  const game = new Rummikub({ players: 2, seed: 77 });
+  let turns = 0;
+  // עוצרים לפני הסוף, כשהשולחן גדול וליד עוד יש אבנים
+  while (!game.finished && turns < 120 && game.racks.every((r) => r.length > 4)) {
+    AI.playTurn(game, 'hard');
+    turns++;
+  }
+  const flat = [].concat(...game.table);
+  const hand = game.racks[game.turn];
+  const t0 = process.hrtime.bigint();
+  const r = S.solve(flat, hand);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  console.log(`    (שולחן של ${flat.length} אבנים, יד של ${hand.length}: ${ms.toFixed(1)}ms)`);
+  check('שולחן מלא נפתר בפחות מ-500ms', ms < 500 && solutionOk(r, flat, hand));
+}
 
 console.log(`\n${passed} עברו, ${failed} נכשלו`);
 process.exit(failed ? 1 : 0);

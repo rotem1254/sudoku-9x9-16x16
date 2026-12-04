@@ -10,6 +10,11 @@ const { test, expect } = require('./fixtures');
 
 /** Tab עד שהפוקוס נכנס לאלמנט; מחזיר כמה לחיצות זה לקח */
 async function tabInto(page, selector, max = 40) {
+  /*
+   * קודם מחכים שבלוח יהיה תא אחד ברצף ה-Tab. הלוח נבנה אחרי הטעינה, ו-Tab
+   * שנלחץ לפני כן עובר הלאה — והבדיקה נכשלה בערך פעם בשש ריצות
+   */
+  await expect(page.locator(selector + ' [tabindex="0"]').first()).toBeVisible();
   for (let i = 1; i <= max; i++) {
     await page.keyboard.press('Tab');
     if (await page.evaluate((s) => !!document.activeElement.closest(s), selector)) return i;
