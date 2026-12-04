@@ -33,7 +33,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=33891005">
   <link rel="manifest" href="manifest.webmanifest?v=13a3ee58">
   <link rel="stylesheet" href="css/theme.css?v=e00fcd10">
-  <link rel="stylesheet" href="css/hub.css?v=dbdd53a6">
+  <link rel="stylesheet" href="css/hub.css?v=b523d5b4">
 </head>
 <body>
 
@@ -74,6 +74,19 @@
       <button type="button" class="link-btn" id="nudgeLater">לא עכשיו</button>
     </div>
   </aside>
+
+  <a class="daily-card" id="dailyCard" href="sudoku.html?daily">
+    <span class="daily-card-icon" aria-hidden="true">
+      <span class="daily-card-month" id="dailyMonth"></span>
+      <span class="daily-card-day" id="dailyDay"></span>
+    </span>
+    <span class="daily-card-body">
+      <span class="daily-card-title">האתגר היומי</span>
+      <span class="daily-card-sub" id="dailySub">סודוקו · לוח אחד לכל השחקנים</span>
+    </span>
+    <span class="daily-card-status" id="dailyStatus">חדש</span>
+    <svg class="daily-card-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+  </a>
 
   <h2 class="hub-section"><span>כל המשחקים</span></h2>
 
@@ -384,6 +397,7 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="js/daily.js?v=4a8dd14d"></script>
 <script>
 /* =============================================================================
  * הסקריפט של המרכז קטן ועצמאי בכוונה: הוא רק מיישר את ערכת הנושא ומציג
@@ -607,6 +621,50 @@
       tagBgm.textContent = 'מול מחשב או חבר';
     }
   }
+
+  /* --- האתגר היומי --- */
+  (function () {
+    var D = window.SudokuDaily;
+    var card = document.getElementById('dailyCard');
+    if (!D || !card) return;
+    var today = D.dateKey();
+    var d = new Date();
+    var DIFF_HE = D.DIFF_LABELS;
+    document.getElementById('dailyMonth').textContent =
+      d.toLocaleDateString('he-IL', { month: 'short' }).replace('.', '');
+    document.getElementById('dailyDay').textContent = String(d.getDate());
+
+    var h;
+    try { h = D.load(localStorage); } catch (e) { h = { days: {}, best: 0 }; }
+    var entry = h.days[today];
+    var streak = D.streak(h, today);
+    var save = read('sudoku.v1.save.daily', null);
+    var started = save && save.daily === today && !save.finished &&
+      (save.values || []).some(function (v, i) { return v && !save.puzzle[i]; });
+
+    document.getElementById('dailySub').textContent =
+      'סודוקו #' + D.number(today) + ' · ' + DIFF_HE[D.difficultyFor(today)];
+
+    var status = document.getElementById('dailyStatus');
+    if (entry) {
+      status.textContent = '✓ ' + fmt(entry.t);
+      card.classList.add('is-done');
+    } else if (started) {
+      status.textContent = 'ממשיכים';
+      card.classList.add('is-live');
+    } else {
+      status.textContent = 'חדש היום';
+    }
+    if (streak) {
+      var s = document.createElement('span');
+      s.className = 'daily-card-streak';
+      s.textContent = '🔥 ' + streak;
+      s.setAttribute('aria-label', 'רצף של ' + streak + ' ימים');
+      status.after(s);
+    }
+    card.setAttribute('aria-label', 'האתגר היומי, ' + D.dayName(today) + ' — ' + document.getElementById('dailySub').textContent +
+      ' — ' + (entry ? 'נפתר' : started ? 'בתהליך' : 'עוד לא נפתר'));
+  })();
 
   applyTheme();
 })();

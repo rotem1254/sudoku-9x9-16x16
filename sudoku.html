@@ -47,7 +47,7 @@
        וכל המשחק נכנס במסך הטלפון בלי גלילה -->
   <link rel="manifest" href="manifest.webmanifest?v=13a3ee58">
   <link rel="stylesheet" href="css/theme.css?v=e00fcd10">
-  <link rel="stylesheet" href="css/sudoku.css?v=805dee5b">
+  <link rel="stylesheet" href="css/sudoku.css?v=ec08d35c">
 </head>
 <body>
 
@@ -93,7 +93,11 @@
     </button>
     <button type="button" class="tab" data-mode="x9" role="tab" aria-selected="false">
       <span class="tab-title">אלכסון</span>
-      <span class="tab-sub">9×9 + אלכסונים</span>
+      <span class="tab-sub">+ אלכסונים</span>
+    </button>
+    <button type="button" class="tab tab-daily" data-mode="daily" role="tab" aria-selected="false">
+      <span class="tab-title">יומי</span>
+      <span class="tab-sub" id="dailyTabSub">אתגר היום</span>
     </button>
     <span class="tab-indicator" aria-hidden="true"></span>
   </div>
@@ -109,6 +113,19 @@
     <button type="button" class="btn btn-primary btn-new" id="btnNew" aria-label="משחק חדש" title="משחק חדש">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg>
       <span class="btn-new-text">משחק חדש</span>
+    </button>
+  </div>
+
+  <!-- ==================== האתגר היומי (במקום שורת הקושי) ==================== -->
+  <div class="daily-row" id="dailyRow" hidden>
+    <div class="daily-info">
+      <span class="daily-title" id="dailyTitle">אתגר יומי</span>
+      <span class="daily-meta" id="dailyMeta"></span>
+    </div>
+    <span class="daily-streak" id="dailyStreak" hidden></span>
+    <button type="button" class="btn btn-primary btn-small daily-share" id="btnDailyShare" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+      שיתוף
     </button>
   </div>
 
@@ -239,6 +256,7 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" data-close-modal>סגור</button>
       <button type="button" class="btn btn-primary" id="btnWinNew">משחק חדש</button>
+      <button type="button" class="btn btn-primary" id="btnWinShare" hidden>שיתוף התוצאה</button>
     </div>
   </div>
 </div>
@@ -257,6 +275,9 @@
           אפשר להגדיל את הלוח בצביטה</li>
         <li><b>אלכסון</b> — כמו 9×9, ובנוסף שני <b>האלכסונים הצבועים</b> (מפינה
           לפינה) חייבים גם הם להכיל כל ספרה פעם אחת</li>
+        <li><b>יומי</b> — לוח 9×9 אחד ביום, <b>זהה לכל השחקנים</b>. הרמה עולה במהלך
+          השבוע: קל בתחילתו, מומחה בשבת. פותרים כל יום — והרצף 🔥 גדל.
+          אחרי הפתרון אפשר לשתף את התוצאה בלי לגלות את הפתרון</li>
       </ul>
       <p><b>איך ממלאים</b> — נוגעים בתא ואז בספרה בשורת המספרים שלמטה. המספר הקטן
         מתחת לכל ספרה מראה כמה פעמים היא עוד חסרה בלוח.</p>
@@ -361,9 +382,10 @@
 <script src="js/sw-register.js?v=f554990f"></script>
 <script src="js/modal.js?v=66375e94"></script>
 <script src="js/howto.js?v=1ebd845d"></script>
-<script src="js/core.js?v=ad6e8096"></script>
-<script src="js/storage.js?v=f122e7d0"></script>
-<script src="js/game.js?v=452e3a4a"></script>
-<script src="js/ui.js?v=74dc7277"></script>
+<script src="js/core.js?v=8d654526"></script>
+<script src="js/storage.js?v=38272ed6"></script>
+<script src="js/game.js?v=ca37d4be"></script>
+<script src="js/daily.js?v=4a8dd14d"></script>
+<script src="js/ui.js?v=9413287f"></script>
 </body>
 </html>

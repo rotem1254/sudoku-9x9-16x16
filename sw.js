@@ -18,7 +18,7 @@
 
 /* נוצר אוטומטית ע"י tools/bump-version.js — לא לערוך ידנית.
    ה-hash מחושב מתוכן כל הנכסים, ולכן הוא משתנה בדיוק כשמשהו משתנה. */
-const VERSION = '04d80e65';
+const VERSION = 'da264c2c';
 const CACHE = 'games-' + VERSION;
 
 /** נוצר אוטומטית מהקבצים שקיימים בפועל — לא לערוך ידנית. */
@@ -46,13 +46,13 @@ const PRECACHE = [
   'css/bubbles.css?v=02fd01c0',
   'css/cards.css?v=b851b26c',
   'css/chess.css?v=77113ccc',
-  'css/hub.css?v=dbdd53a6',
+  'css/hub.css?v=b523d5b4',
   'css/mahjong.css?v=1fdc6230',
   'css/poker.css?v=e180a74c',
   'css/rummikub.css?v=e664588b',
   'css/snake.css?v=a97fd242',
   'css/solitaire.css?v=b7888636',
-  'css/sudoku.css?v=805dee5b',
+  'css/sudoku.css?v=ec08d35c',
   'css/tetris.css?v=c5f994f5',
   'css/theme.css?v=e00fcd10',
   'fonts/rubik-hebrew.woff2?v=197b6dbe',
@@ -82,8 +82,9 @@ const PRECACHE = [
   'js/chess/engine.js?v=c262cc20',
   'js/chess/pieces.js?v=df0c40b3',
   'js/chess/ui.js?v=9e483bc5',
-  'js/core.js?v=ad6e8096',
-  'js/game.js?v=452e3a4a',
+  'js/core.js?v=8d654526',
+  'js/daily.js?v=4a8dd14d',
+  'js/game.js?v=ca37d4be',
   'js/haptics.js?v=88d431f4',
   'js/howto.js?v=1ebd845d',
   'js/mahjong/engine.js?v=4cdc70a1',
@@ -102,13 +103,13 @@ const PRECACHE = [
   'js/solitaire/engine.js?v=028d9eef',
   'js/solitaire/ui.js?v=f9ae1aca',
   'js/sound.js?v=9f3fcaa6',
-  'js/storage.js?v=f122e7d0',
+  'js/storage.js?v=38272ed6',
   'js/sw-register.js?v=f554990f',
   'js/table-fx.js?v=b7942b8f',
   'js/tetris/engine.js?v=c1343ef4',
   'js/tetris/ui.js?v=c1f92a5f',
   'js/ui-math.js?v=28bacf43',
-  'js/ui.js?v=74dc7277',
+  'js/ui.js?v=9413287f',
   'manifest.webmanifest?v=13a3ee58',
 ];
 

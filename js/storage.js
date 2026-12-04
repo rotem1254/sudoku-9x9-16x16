@@ -65,7 +65,7 @@
   /* ------------------------------ משחק שמור ---------------------------- */
 
   /** סוג הלוח של משחק שמור — כדי לוודא שהוא שייך לטאב שביקש אותו */
-  const modeOf = (data) => (data.variant === 'diagonal' ? 'x' : '') + data.size;
+  const modeOf = (data) => (data.daily ? 'daily' : (data.variant === 'diagonal' ? 'x' : '') + data.size);
 
   function loadGame(mode) {
     const data = read(KEY_SAVE(mode), null);

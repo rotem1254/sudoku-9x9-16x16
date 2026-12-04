@@ -23,6 +23,8 @@
       this.size = data.size;
       this.difficulty = data.difficulty;
       this.seed = data.seed;
+      /** תאריך האתגר היומי ('YYYY-MM-DD'), או null למשחק רגיל */
+      this.daily = data.daily || null;
 
       this.puzzle = Int32Array.from(data.puzzle); // הלוח ההתחלתי (נתונים קבועים)
       this.solution = Int32Array.from(data.solution);
@@ -35,6 +37,13 @@
       this.hintCells = Uint8Array.from(
         data.hintCells || new Uint8Array(spec.cells)
       );
+
+      /*
+       * סימון קבוע לכל תא: 1 = נעזרו בו ברמז, 2 = נעשתה בו טעות. בניגוד
+       * ל-hintCells הוא לא נמחק כשהתא משתנה ולא חוזר אחורה ב"ביטול" —
+       * הוא מתעד מה קרה, לא מה מוצג. משמש את רשת השיתוף של האתגר היומי
+       */
+      this.marks = Uint8Array.from(data.marks || new Uint8Array(spec.cells));
 
       this.hintsUsed = data.hintsUsed || 0;
       this.mistakes = data.mistakes || 0;
@@ -197,7 +206,10 @@
       });
 
       if (!tx) return { ok: false, mistake: false };
-      if (wrong) this.mistakes++;
+      if (wrong) {
+        this.mistakes++;
+        this.marks[i] |= 2;
+      }
       return { ok: true, mistake: wrong };
     }
 
@@ -259,6 +271,7 @@
         this.values[target] = val;
         this.notes[target] = 0;
         this.hintCells[target] = 1;
+        this.marks[target] |= 1;
 
         const bit = 1 << (val - 1);
         const unitIds = this.spec.unitsOfCell[target];
@@ -341,8 +354,14 @@
       this.stopTimer();
     }
 
-    /** מנקה את כל מה שהשחקן מילא ומחזיר ללוח ההתחלתי. */
-    restart() {
+    /**
+     * מנקה את כל מה שהשחקן מילא ומחזיר ללוח ההתחלתי.
+     * @param {object} [opts] keepScore — מנקה את הלוח בלבד, בלי לאפס
+     *   זמן, טעויות ורמזים. באתגר היומי התוצאה משותפת עם אחרים, ואיפוס
+     *   היה מאפשר להציץ בלוח, להתחיל מחדש ולהציג זמן שאינו אמיתי
+     */
+    restart(opts) {
+      const keepScore = !!(opts && opts.keepScore);
       this._transaction((touch) => {
         for (let i = 0; i < this.cells; i++) {
           if (this.values[i] !== this.puzzle[i] || this.notes[i] || this.hintCells[i]) {
@@ -353,11 +372,15 @@
           }
         }
       });
-      this.mistakes = 0;
-      this.hintsUsed = 0;
-      this.elapsed = 0;
+      if (!keepScore) {
+        this.mistakes = 0;
+        this.hintsUsed = 0;
+        this.elapsed = 0;
+        this.marks.fill(0);
+      }
       this.finished = false;
-      this.solvedByComputer = false;
+      // ביומי: מי שראה את הפתרון נשאר מסומן גם אחרי התחלה מחדש
+      if (!keepScore) this.solvedByComputer = false;
       this.undoStack.length = 0;
       this.redoStack.length = 0;
     }
@@ -400,6 +423,8 @@
         values: Array.from(this.values),
         notes: Array.from(this.notes),
         hintCells: Array.from(this.hintCells),
+        marks: Array.from(this.marks),
+        daily: this.daily || undefined,
         hintsUsed: this.hintsUsed,
         mistakes: this.mistakes,
         elapsed: this.currentSeconds(),

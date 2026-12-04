@@ -10,6 +10,20 @@
   const Core = window.SudokuCore;
   const Storage = window.SudokuStorage;
   const Game = window.SudokuGame;
+  const Daily = window.SudokuDaily;
+
+  /** אחסון להיסטוריית היומי. כשהדפדפן חוסם אחסון, עצם הגישה ל-localStorage
+      זורקת — ואז ההיסטוריה נשמרת בזיכרון עד סוף הביקור */
+  const dailyStore = (() => {
+    try {
+      const ls = window.localStorage;
+      ls.getItem('__probe');
+      return ls;
+    } catch (e) {
+      const m = new Map();
+      return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    }
+  })();
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -32,8 +46,11 @@
     9: { size: 9, variant: 'classic', label: '9×9' },
     16: { size: 16, variant: 'classic', label: '16×16' },
     x9: { size: 9, variant: 'diagonal', label: 'אלכסון 9×9' },
+    // האתגר היומי: 9×9 קלאסי, לוח אחד לכולם, הרמה נקבעת לפי היום בשבוע
+    daily: { size: 9, variant: 'classic', label: 'אתגר יומי' },
   };
-  const modeOf = (g) => (g.variant === 'diagonal' ? 'x' : '') + g.size;
+  const modeOf = (g) => (g.daily ? 'daily' : (g.variant === 'diagonal' ? 'x' : '') + g.size);
+  const isDaily = () => state.mode === 'daily';
 
   const state = {
     prefs: Storage.loadPrefs(),
@@ -99,6 +116,15 @@
     confirmText: $('#confirmText'),
     btnConfirmOk: $('#btnConfirmOk'),
     toast: $('#toast'),
+    difficultyRow: $('.difficulty-row'),
+    dailyRow: $('#dailyRow'),
+    dailyTitle: $('#dailyTitle'),
+    dailyMeta: $('#dailyMeta'),
+    dailyStreak: $('#dailyStreak'),
+    dailyTabSub: $('#dailyTabSub'),
+    btnDailyShare: $('#btnDailyShare'),
+    btnWinShare: $('#btnWinShare'),
+    winTitle: $('#winTitle'),
   };
 
   /* --------------------------------------------------------------------- */
@@ -461,8 +487,14 @@
         state.game.stopTimer();
         saveGame();
       }
-    } else if (state.game && !state.paused && !state.game.finished) {
-      state.game.startTimer();
+    } else {
+      // חזרו לדף אחרי חצות: האתגר של אתמול כבר לא האתגר של היום
+      if (isDaily() && state.game && state.game.daily !== Daily.dateKey() && !state.generating) {
+        setActiveMode('daily');
+        return;
+      }
+      renderDaily();
+      if (state.game && !state.paused && !state.game.finished) state.game.startTimer();
     }
   });
 
@@ -1010,9 +1042,15 @@
     saveGame();
 
     const seconds = g.currentSeconds();
-    const rec = Storage.recordWin(modeOf(g), g.difficulty, seconds);
-
     playWinAnimation();
+
+    if (g.daily) {
+      showDailyWin(g, seconds);
+      return;
+    }
+    setWinModalDaily(false);
+
+    const rec = Storage.recordWin(modeOf(g), g.difficulty, seconds);
 
     el.winSub.textContent = `${MODES[modeOf(g)].label} · ${DIFF_LABELS[g.difficulty]}`;
     el.winStats.innerHTML = [
@@ -1070,7 +1108,7 @@
     const { size, variant, label } = MODES[mode];
     state.generating = true;
     showLoading(true);
-    el.loadingTitle.textContent = 'יוצר פאזל…';
+    el.loadingTitle.textContent = mode === 'daily' ? 'מכין את האתגר של היום…' : 'יוצר פאזל…';
     el.loadingSub.textContent =
       size === 16 ? 'לוח 16×16 — זה לוקח רגע' : 'מוודא שיש פתרון יחיד';
 
@@ -1080,13 +1118,20 @@
     await new Promise((r) => setTimeout(r, 30));
 
     try {
-      const data = await Core.generatePuzzle(size, difficulty, {
-        variant,
-        onProgress: (p, text) => {
-          el.loadingBar.style.width = Math.round(p * 100) + '%';
-          if (text) el.loadingSub.textContent = text;
-        },
-      });
+      const onProgress = (p, text) => {
+        el.loadingBar.style.width = Math.round(p * 100) + '%';
+        if (text) el.loadingSub.textContent = text;
+      };
+
+      if (mode === 'daily') {
+        const today = Daily.dateKey();
+        const data = await Daily.generate(today, { onProgress });
+        loadGameObject(new Game(data));
+        toast(`אתגר #${Daily.number(today)} · ${DIFF_LABELS[data.difficulty]}`);
+        return;
+      }
+
+      const data = await Core.generatePuzzle(size, difficulty, { variant, onProgress });
 
       Storage.recordStart(mode, difficulty);
       loadGameObject(new Game(data));
@@ -1122,6 +1167,7 @@
     el.pauseOverlay.hidden = true;
     el.statusbar.classList.remove('is-paused');
     closeModal(el.winModal);
+    renderDaily();
 
     if (!game.finished) {
       game.startTimer();
@@ -1133,15 +1179,117 @@
   }
 
   /* --------------------------------------------------------------------- */
+  /* האתגר היומי                                                            */
+  /* --------------------------------------------------------------------- */
+
+  /** שורת האתגר, תווית הטאב והנקודה "עוד לא נפתר היום". */
+  function renderDaily() {
+    const today = Daily.dateKey();
+    const h = Daily.load(dailyStore);
+    const entry = h.days[today];
+    const streak = Daily.streak(h, today);
+
+    el.tabs.classList.toggle('has-daily-pending', !entry);
+    el.dailyTabSub.textContent = entry ? '✓ נפתר' : streak ? `🔥 ${streak}` : 'אתגר היום';
+
+    el.dailyTitle.textContent = `אתגר #${Daily.number(today)} · ${Daily.dayName(today)}`;
+    const diff = DIFF_LABELS[Daily.difficultyFor(today)];
+    el.dailyMeta.innerHTML = '';
+    if (entry) {
+      const done = document.createElement('span');
+      done.className = 'is-done';
+      done.textContent = `✓ נפתר ב-${formatTime(entry.t)}`;
+      el.dailyMeta.append(done, ` · ${diff} · מחר לוח חדש`);
+    } else {
+      el.dailyMeta.textContent = `${diff} · אותו לוח לכל השחקנים`;
+    }
+    el.dailyStreak.hidden = !streak;
+    el.dailyStreak.textContent = `🔥 ${streak}`;
+    el.dailyStreak.setAttribute('aria-label', `רצף של ${streak} ימים`);
+    el.btnDailyShare.hidden = !entry;
+  }
+
+  function setWinModalDaily(on) {
+    el.winTitle.textContent = on ? 'האתגר היומי נפתר!' : 'כל הכבוד!';
+    el.btnWinNew.hidden = on;
+    el.btnWinShare.hidden = !on;
+  }
+
+  function showDailyWin(g, seconds) {
+    // נפתר קודם ע"י "פתרון הלוח" ואז הותחל מחדש — הפתרון כבר נחשף
+    if (g.solvedByComputer) {
+      toast('הלוח הושלם — אבל אחרי שהמחשב פתר אותו, ולכן לא נספר ברצף');
+      return;
+    }
+    const h = Daily.load(dailyStore);
+    const res = Daily.record(h, g.daily, {
+      seconds,
+      mistakes: g.mistakes,
+      hints: g.hintsUsed,
+      grid: Daily.boxGrid(g.marks),
+    });
+    Daily.save(dailyStore, h);
+    renderDaily();
+
+    setWinModalDaily(true);
+    el.winSub.textContent = `סודוקו יומי #${Daily.number(g.daily)} · ${DIFF_LABELS[g.difficulty]}`;
+    el.winStats.innerHTML = [
+      statCard('זמן', formatTime(res.entry.t), false),
+      statCard('רצף', `🔥 ${res.streak}`, res.first && res.streak > 1 && res.streak === res.best),
+      statCard('שגיאות', String(res.entry.m), false),
+      statCard('רמזים', `${res.entry.h}/${Game.MAX_HINTS}`, false),
+    ].join('');
+    setTimeout(() => openModal(el.winModal), 700);
+  }
+
+  /** הכתובת שהולכת בהודעה: אותו דף, ישר לאתגר. */
+  function dailyUrl() {
+    if (!/^https?:$/.test(location.protocol)) return 'https://sudoku-9x9-16x16.vercel.app/sudoku?daily';
+    return location.origin + location.pathname + '?daily';
+  }
+
+  async function shareDaily() {
+    const today = Daily.dateKey();
+    const h = Daily.load(dailyStore);
+    const entry = h.days[today];
+    if (!entry) return;
+    const text = Daily.shareText(today, entry, { streak: Daily.streak(h, today), url: dailyUrl() });
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // סגרו את דף השיתוף
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('התוצאה הועתקה — אפשר להדביק בוואטסאפ');
+    } catch (e) {
+      toast('לא ניתן לשתף מהדפדפן הזה');
+    }
+  }
+
+  el.btnDailyShare.addEventListener('click', shareDaily);
+  el.btnWinShare.addEventListener('click', shareDaily);
+
+  /* --------------------------------------------------------------------- */
   /* מעבר בין גדלים ורמות                                                   */
   /* --------------------------------------------------------------------- */
 
   function setActiveMode(mode, { load = true } = {}) {
     state.mode = mode;
     state.size = MODES[mode].size;
-    state.prefs.mode = mode;
-    state.prefs.size = state.size; // לתאימות לאחור
-    Storage.savePrefs(state.prefs);
+    // היומי לא נזכר כטאב האחרון: אחרי שפתרו אותו, הכניסה הבאה הייתה נפתחת
+    // על לוח גמור. נכנסים אליו מהטאב, מהמרכז או מקישור ששותף (?daily)
+    if (mode !== 'daily') {
+      state.prefs.mode = mode;
+      state.prefs.size = state.size; // לתאימות לאחור
+      Storage.savePrefs(state.prefs);
+    }
+    el.difficultyRow.hidden = mode === 'daily';
+    el.dailyRow.hidden = mode !== 'daily';
 
     el.tabs.dataset.active = mode;
     el.tabs.querySelectorAll('.tab').forEach((t) => {
@@ -1154,9 +1302,11 @@
 
     if (!load) return;
 
-    // כל סוג לוח שומר משחק משלו — אז מעבר בין טאבים לא מאבד התקדמות
+    // כל סוג לוח שומר משחק משלו — אז מעבר בין טאבים לא מאבד התקדמות.
+    // ביומי — רק אם הוא של היום; לוח של אתמול מוחלף באתגר החדש
     const saved = Storage.loadGame(mode);
-    const g = saved ? Game.deserialize(saved) : null;
+    const fresh = saved && (mode !== 'daily' || saved.daily === Daily.dateKey());
+    const g = fresh ? Game.deserialize(saved) : null;
     if (g) {
       loadGameObject(g);
     } else {
@@ -1209,8 +1359,11 @@
   el.btnRestart.addEventListener('click', () => {
     const g = state.game;
     if (!g) return;
-    confirmAction('לנקות את כל מה שמילאת ולהתחיל את אותו לוח מחדש?', () => {
-      g.restart();
+    const text = g.daily
+      ? 'לנקות את הלוח ולהתחיל מחדש? באתגר היומי השעון, הטעויות והרמזים נשארים.'
+      : 'לנקות את כל מה שמילאת ולהתחיל את אותו לוח מחדש?';
+    confirmAction(text, () => {
+      g.restart({ keepScore: !!g.daily });
       state.selected = -1;
       renderAllCells();
       updateHighlights();
@@ -1293,13 +1446,29 @@
   el.btnClearStats.addEventListener('click', () => {
     confirmAction('לאפס את כל הסטטיסטיקות והשיאים?', () => {
       Storage.clearStats();
+      try { dailyStore.removeItem(Daily.STORE_KEY); } catch (e) { /* אין אחסון */ }
       renderStats();
+      renderDaily();
       toast('הנתונים אופסו');
     });
   });
 
   function renderStats() {
     let html = '';
+    {
+      const h = Daily.load(dailyStore);
+      const today = Daily.dateKey();
+      const row = (name, meta, best) => `<div class="stats-row">
+          <span class="name">${name}</span>
+          <span class="meta">${meta}</span>
+          <span class="best">${best}</span>
+        </div>`;
+      const todayEntry = h.days[today];
+      html += '<div class="stats-group-title">אתגר יומי</div>';
+      html += row('רצף נוכחי', `שיא: ${h.best || 0} ימים`, `🔥 ${Daily.streak(h, today)}`);
+      html += row('נפתרו', 'אתגרים יומיים', String(Daily.solvedCount(h)));
+      html += row('היום', todayEntry ? 'נפתר' : 'עוד לא נפתר', todayEntry ? formatTime(todayEntry.t) : '—');
+    }
     ['9', '16', 'x9'].forEach((mode) => {
       html += `<div class="stats-group-title">לוח ${MODES[mode].label}</div>`;
       Core.DIFFICULTY_ORDER.forEach((d) => {
@@ -1399,8 +1568,14 @@
     // העדפה ישנה שמרה רק size — ממנה גוזרים את הטאב
     const mode = MODES[state.prefs.mode] ? String(state.prefs.mode)
       : state.prefs.size === 16 ? '16' : '9';
+    // קישור לאתגר (מהמרכז או מהודעה ששותפה): sudoku.html?daily
+    const params = new URLSearchParams(location.search);
+    const wantDaily = params.has('daily') || location.hash === '#daily';
+    if (wantDaily && history.replaceState) {
+      history.replaceState(null, '', location.pathname);
+    }
     // setActiveMode יטען משחק שמור אם קיים, אחרת ייצור חדש
-    setActiveMode(mode);
+    setActiveMode(wantDaily ? 'daily' : mode);
 
     if (!Storage.isAvailable()) {
       setTimeout(() => toast('אחסון מקומי חסום — ההתקדמות לא תישמר'), 900);

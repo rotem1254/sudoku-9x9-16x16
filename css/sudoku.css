@@ -33,7 +33,7 @@
 .tabs {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 4px;
   background: var(--surface-2);
@@ -68,7 +68,7 @@
   position: absolute;
   top: 4px;
   bottom: 4px;
-  width: calc((100% - 16px) / 3);
+  width: calc((100% - 20px) / 4);
   border-radius: 14px;
   background: var(--accent-fill);
   box-shadow:
@@ -83,6 +83,54 @@
 }
 .tabs[data-active="16"] .tab-indicator { transform: translateX(calc(-100% - 4px)); }
 .tabs[data-active="x9"] .tab-indicator { transform: translateX(calc(-200% - 8px)); }
+.tabs[data-active="daily"] .tab-indicator { transform: translateX(calc(-300% - 12px)); }
+
+/* טאב האתגר היומי: נקודה כתומה כל עוד האתגר של היום לא נפתר */
+.tab-daily .tab-title { position: relative; }
+.tabs.has-daily-pending .tab-daily .tab-title::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  inset-inline-end: -9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff8a3d;
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.tabs.has-daily-pending .tab-daily.is-active .tab-title::after { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+
+/* ---------------------------- האתגר היומי ------------------------------ */
+/* תופסת את מקום שורת הקושי, באותו גובה, כדי שהלוח לא יקפוץ במעבר טאב */
+.daily-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 6px 4px 12px;
+  background: linear-gradient(100deg, color-mix(in srgb, #ff8a3d 13%, var(--surface)), var(--surface) 70%);
+  border: 1px solid color-mix(in srgb, #ff8a3d 30%, var(--line));
+  border-radius: 14px;
+  box-shadow: var(--highlight), var(--shadow-sm);
+}
+.daily-row[hidden],
+.difficulty-row[hidden] { display: none; }
+.daily-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.daily-title { font-weight: 800; font-size: .9rem; }
+.daily-meta { font-size: .72rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daily-meta .is-done { color: var(--success); font-weight: 700; }
+.daily-streak {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ff8a3d 16%, transparent);
+  color: color-mix(in srgb, #ff8a3d 55%, var(--text));
+  font-size: .8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.btn-small { min-height: 36px; padding: 0 14px; font-size: .84rem; border-radius: 11px; }
+.daily-share svg { width: 1em; height: 1em; }
 
 /* ------------------------------ רמות קושי ------------------------------ */
 
@@ -664,6 +712,8 @@
   .tab { min-height: 34px; padding: 4px 8px; }
   .tab-title { font-size: .86rem; }
   .tab-sub { display: none; }
+  .daily-row { grid-area: 3 / 2; min-height: 34px; }
+  .daily-meta { display: none; }
   .pill { min-height: 30px; font-size: .74rem; }
   .btn-new { min-height: 32px; width: auto; flex: 0 0 auto; padding: 0 12px; font-size: .78rem; }
   .btn-new-text { display: inline; }
