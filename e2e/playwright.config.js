@@ -36,7 +36,7 @@ module.exports = defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } },
       // במחשב — רק מה שתלוי בפריסה ובמקלדת
-      testMatch: /(a11y|keyboard|smoke)\.spec\.js/,
+      testMatch: /(a11y|keyboard|smoke|play)\.spec\.js/,
     },
   ],
   webServer: {

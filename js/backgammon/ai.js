@@ -108,7 +108,7 @@
   /** טוען משקלים שנשמרו כ-int16 ב-base64 */
   function decode(w) {
     const tensor = (t, n) => {
-      const bin = typeof atob === 'function' ? atob(t.d) : Buffer.from(t.d, 'base64').toString('binary');
+      const bin = typeof atob === 'function' ? atob(t.d) : globalThis.Buffer.from(t.d, 'base64').toString('binary');
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const ints = new Int16Array(bytes.buffer, 0, n);

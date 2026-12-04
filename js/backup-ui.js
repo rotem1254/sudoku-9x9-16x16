@@ -176,14 +176,14 @@
       el.confirmSub.textContent = (when ? 'גיבוי מ-' + when + '. ' : '') +
         'ההתקדמות שבמכשיר הזה תוחלף בזו שבגיבוי.';
       el.confirmGames.textContent = res.games.length ? res.games.join(' · ') : 'הגדרות בלבד';
-      Modal.open(el.confirm, el.restore);
+      window.Modal.open(el.confirm, el.restore);
     }).catch(() => toast('לא ניתן לקרוא את הקובץ.', true));
   }
 
   function doRestore() {
     if (!pending) return;
     const res = B.restore(store, pending.data);
-    if (!res.ok) { Modal.close(el.confirm); toast(res.error, true); return; }
+    if (!res.ok) { window.Modal.close(el.confirm); toast(res.error, true); return; }
 
     // הנתונים שבמכשיר זהים עכשיו לגיבוי — הוא הגיבוי האחרון שלהם
     B.writeMeta(store, { last: pending.created ? Date.parse(pending.created) : Date.now() });
@@ -206,7 +206,7 @@
 
   function openModal(opener) {
     renderStatus();
-    Modal.open(el.modal, opener);
+    window.Modal.open(el.modal, opener);
   }
 
   el.open.addEventListener('click', () => openModal(el.open));
@@ -233,7 +233,7 @@
 
   [el.modal, el.confirm].forEach((m) => {
     m.addEventListener('click', (e) => {
-      if (e.target === m || e.target.closest('[data-close-modal]')) Modal.close(m);
+      if (e.target === m || e.target.closest('[data-close-modal]')) window.Modal.close(m);
     });
   });
 

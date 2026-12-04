@@ -42,22 +42,7 @@
   /* אחסון                                                                  */
   /* --------------------------------------------------------------------- */
 
-  const store = {
-    ok: (() => {
-      try { localStorage.setItem('__p', '1'); localStorage.removeItem('__p'); return true; }
-      catch (e) { return false; }
-    })(),
-    read(k, d) {
-      if (!this.ok) return d;
-      try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : d; }
-      catch (e) { return d; }
-    },
-    write(k, v) {
-      if (!this.ok) return;
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
-    },
-    remove(k) { if (this.ok) { try { localStorage.removeItem(k); } catch (e) {} } },
-  };
+  const store = window.LocalStore;
 
   const DEFAULT_PREFS = {
     theme: 'auto',

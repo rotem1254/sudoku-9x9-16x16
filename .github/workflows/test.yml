@@ -22,20 +22,24 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # הדפדפן וספריות המערכת שלו כבר בתוך האימג' — בלי "playwright install".
+    # הגרסה כאן חייבת להיות זהה ל-@playwright/test ב-e2e/package.json
+    # (הצעד הראשון בודק את זה).
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
     defaults:
       run:
         working-directory: e2e
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
+      - name: Image matches the Playwright package
+        run: |
+          want=$(node -p "require('./package.json').devDependencies['@playwright/test']")
+          grep -q "playwright:v$want-" ../.github/workflows/test.yml || { echo "image != $want"; exit 1; }
       - name: Install
         run: npm ci
-      - name: Browser
-        run: npx playwright install --with-deps chromium
+      - name: Lint (undefined names, dead code)
+        run: npm run lint
       - name: Browser tests
         run: npx playwright test
       - name: Report
